@@ -1,5 +1,5 @@
 {
-  "accepted_url_count": 63,
+  "accepted_url_count": 71,
   "last_scanned_pages_run": {
     "created_at": "2026-12-17T13:05:42Z",
     "id": 50059691622,
@@ -7,19 +7,19 @@
     "sha": "2bba2e0f5ff10e22c1c1810f80e0d21daaeb0dbc"
   },
   "last_submission": {
-    "accepted_at": "2026-11-26T03:47:47.568071+00:00",
-    "http_status": 202,
-    "pages_run_id": 45751101649,
-    "pages_run_number": 49,
-    "url_count": 63
+    "accepted_at": "2026-12-17T13:07:14.947071+00:00",
+    "http_status": 200,
+    "pages_run_id": 50059691622,
+    "pages_run_number": 52,
+    "url_count": 8
   },
   "last_submission_attempt": {
-    "attempted_at": "2026-11-26T03:47:47.568048+00:00",
-    "http_status": 202,
-    "url_count": 63
+    "attempted_at": "2026-12-17T13:07:14.947047+00:00",
+    "http_status": 200,
+    "url_count": 8
   },
   "next_batch_number": 3,
-  "pending_url_count": 8,
+  "pending_url_count": 0,
   "schema_version": 1,
-  "updated_at": "2026-12-17T13:07:12.246759+00:00"
+  "updated_at": "2026-12-17T13:07:14.947168+00:00"
 }
