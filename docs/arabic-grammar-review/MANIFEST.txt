@@ -1,23 +1,22 @@
 Arabic grammar review package — MANIFEST
 
-STATUS: UNREVIEWED.
-Nothing in this package has been reviewed, approved or verified by a qualified Arabic teacher. The eight lessons are draft content: they are not in the live
-course catalogue (assets/js/learn/grammar.js keeps RAW = []), no grammar page has been generated, and nothing is published.
-All teacher decision, proposed correction and reviewer comment fields are blank. Every automated check in the package is STRUCTURE ONLY.
+STATUS: PUBLISHED.
+These eight Arabic grammar lessons are publicly available in the Learn Arabic course. Qualified Arabic teacher review takes place while the content is live. This package records item-by-item teacher decisions and exact corrections.
+All teacher decision, proposed correction and reviewer comment fields are blank; each item is marked PENDING TEACHER DECISION. Every automated check in the package is STRUCTURE ONLY.
 
 Hash rule: SHA-256 of the file text with CRLF line endings normalised to LF, so the hashes are identical on Windows and Linux checkouts.
 Generator: docs/arabic-grammar-review/build-grammar-review.mjs (deterministic: no timestamps, fixed order). Check freshness with: node docs/arabic-grammar-review/build-grammar-review.mjs --check
 
-Drafts: 8 lessons, 258 review items (8 lesson-summary; 57 explanation; 96 example; 31 common-mistake; 66 mini-check), 53 flagged by the author.
+Contents: 8 lessons, 258 review items (8 lesson-summary; 57 explanation; 96 example; 31 common-mistake; 66 mini-check), 53 flagged by the author.
 
-== Files (the drafts and everything generated from them) ==
-7558e2b08187266a7909472b72007257adbb1165564726730beb1833ce334f66  docs/arabic-grammar-review/grammar-drafts.json
-763c9115b25451bddb73644c67b1617bcf98f30706899b07e7de7b56998ba487  docs/arabic-grammar-review/grammar-review-items.csv
-aa5ce7b3350bdefe7bd40b398a4649460130bde345784dc7d34dfb9b01841ef8  docs/arabic-grammar-review/grammar-review-sheet.md
-358ce5b8f4cf231d5c9ff04bfa12401fcf63678644694373f6ab9349bb013b08  docs/arabic-grammar-review/REVIEWER-GUIDE.md
-4627024faed91769d66a68136459e76585a571b81ecdb11db4699bf8663b56c7  docs/arabic-grammar-review/build-grammar-review.mjs
+== Files (the lesson file and everything generated from them) ==
+fa66cbac76a763ac3ceadfea400a0e4196f3422e932823cad6639f1f3fd960d6  docs/arabic-grammar-review/grammar-drafts.json
+efe58669f0013c0770111cf6b6aedfdb64ed59f70a0ca5678130da7609a76af2  docs/arabic-grammar-review/grammar-review-items.csv
+9648ac672232e95e2fc373199c6e12bdac2c2382c4b8c9b7df7c6fc9923b9d01  docs/arabic-grammar-review/grammar-review-sheet.md
+1da64444c33d03bac9a3e534a90f99fcce61f5d8175ce4f6ccae23a7bdc40e36  docs/arabic-grammar-review/REVIEWER-GUIDE.md
+568219e1ba83de7a2e5e2f5d61368c264d33ef082ce2b581a23cb3be0f88feca  docs/arabic-grammar-review/build-grammar-review.mjs
 
-== Draft lesson records (SHA-256 of each record as compact JSON, keys in file order) ==
+== Lesson records (SHA-256 of each record as compact JSON, keys in file order) ==
 93851a578fc5ea6b33565cd3053277da7b9be6873dd88bbc76efc19f6d3c9a7f  gram-article  definite-article-sun-moon-letters
 c7d0c875652cf20b6fe77377212cb78944d0ee36e820fc419ffa675b68ff0180  gram-nominal  nominal-sentences-pronouns
 b4220203f73ca409b800a1546cc93a7af88e1a8a2089f831c6a9c71f44578730  gram-gender  masculine-feminine-gender
@@ -28,4 +27,4 @@ d99dbc87b22d8573fb020812d669f1d6d105d5eef5ae041f0e7c3aa51186d5f4  gram-questions
 74e0fc97d553ff70ed63ddc2fef97a6f6efcc33c380d2686f09cb833976cfb15  gram-negation  negation-prepositions
 
 == Validated against (structure only; informational) ==
-2a42f903abad3fc78a0bdf68ce61209532680877cd84f53c6f4c78557670972e  assets/js/learn/grammar.js
+cab11e5b74fac1a30c9208711f63afda6586705cca9b6c0a5a67c7fa9164274a  assets/js/learn/grammar.js

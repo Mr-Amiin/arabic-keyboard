@@ -1,14 +1,18 @@
 # Arabic grammar review sheet
 
-Generated from `docs/arabic-grammar-review/grammar-drafts.json` by `docs/arabic-grammar-review/build-grammar-review.mjs`. **Every item below is UNREVIEWED.** Nothing here has been approved or verified by a qualified Arabic teacher, and these lessons are **not** in the live course (the grammar catalogue is empty and no grammar page exists).
+Generated from `docs/arabic-grammar-review/grammar-drafts.json` by `docs/arabic-grammar-review/build-grammar-review.mjs`.
+
+These eight Arabic grammar lessons are publicly available in the Learn Arabic course. Qualified Arabic teacher review takes place while the content is live. This package records item-by-item teacher decisions and exact corrections.
+
+Every item starts as PENDING TEACHER DECISION: no teacher decision is recorded in this generated sheet.
 
 Read `REVIEWER-GUIDE.md` first. Record decisions in `grammar-review-items.csv` (same item IDs) or tick the boxes here. 258 items in 8 lessons.
 
-Decision key: ☐ approved · ☐ correction needed · ☐ uncertain. “Priority” is the author’s suggestion (flagged points are marked **high**), not a linguistic judgement. “STRUCTURE ONLY” checks were made by software and never mean an item is correct. Arabic text is shown with the marks exactly as implemented in the draft.
+Decision key: ☐ approved · ☐ correction needed · ☐ uncertain. “Priority” is the author’s suggestion (flagged points are marked **high**), not a linguistic judgement. “STRUCTURE ONLY” checks were made by software and never mean an item is correct. Arabic text is shown with the marks exactly as implemented in the lesson.
 
 ## Lesson 1: Definite article: sun and moon letters
 
-- Lesson ID: `gram-article` · slug: `definite-article-sun-moon-letters` · proposed URL (not live): `/learn-arabic/grammar/definite-article-sun-moon-letters/`
+- Lesson ID: `gram-article` · slug: `definite-article-sun-moon-letters` · live URL: https://www.arabic-keyboard.live/learn-arabic/grammar/definite-article-sun-moon-letters/
 - Prerequisites: none · items: 31 (5 flagged for special attention)
 
 | ID | Category | Arabic (as implemented) | Plain / transliteration | English / explanation / notes | Flags | Priority | Decision | Source |
@@ -47,7 +51,7 @@ Decision key: ☐ approved · ☐ correction needed · ☐ uncertain. “Priorit
 
 ## Lesson 2: Pronouns and nominal sentences
 
-- Lesson ID: `gram-nominal` · slug: `nominal-sentences-pronouns` · proposed URL (not live): `/learn-arabic/grammar/nominal-sentences-pronouns/`
+- Lesson ID: `gram-nominal` · slug: `nominal-sentences-pronouns` · live URL: https://www.arabic-keyboard.live/learn-arabic/grammar/nominal-sentences-pronouns/
 - Prerequisites: `gram-article` · items: 29 (7 flagged for special attention)
 
 | ID | Category | Arabic (as implemented) | Plain / transliteration | English / explanation / notes | Flags | Priority | Decision | Source |
@@ -84,7 +88,7 @@ Decision key: ☐ approved · ☐ correction needed · ☐ uncertain. “Priorit
 
 ## Lesson 3: Masculine and feminine forms
 
-- Lesson ID: `gram-gender` · slug: `masculine-feminine-gender` · proposed URL (not live): `/learn-arabic/grammar/masculine-feminine-gender/`
+- Lesson ID: `gram-gender` · slug: `masculine-feminine-gender` · live URL: https://www.arabic-keyboard.live/learn-arabic/grammar/masculine-feminine-gender/
 - Prerequisites: `gram-nominal` · items: 32 (6 flagged for special attention)
 
 | ID | Category | Arabic (as implemented) | Plain / transliteration | English / explanation / notes | Flags | Priority | Decision | Source |
@@ -124,7 +128,7 @@ Decision key: ☐ approved · ☐ correction needed · ☐ uncertain. “Priorit
 
 ## Lesson 4: Adjective agreement
 
-- Lesson ID: `gram-adjectives` · slug: `adjective-agreement` · proposed URL (not live): `/learn-arabic/grammar/adjective-agreement/`
+- Lesson ID: `gram-adjectives` · slug: `adjective-agreement` · live URL: https://www.arabic-keyboard.live/learn-arabic/grammar/adjective-agreement/
 - Prerequisites: `gram-article`, `gram-gender` · items: 32 (2 flagged for special attention)
 
 | ID | Category | Arabic (as implemented) | Plain / transliteration | English / explanation / notes | Flags | Priority | Decision | Source |
@@ -164,7 +168,7 @@ Decision key: ☐ approved · ☐ correction needed · ☐ uncertain. “Priorit
 
 ## Lesson 5: Possessive constructions (الإضافة)
 
-- Lesson ID: `gram-possession` · slug: `possessive-idafa` · proposed URL (not live): `/learn-arabic/grammar/possessive-idafa/`
+- Lesson ID: `gram-possession` · slug: `possessive-idafa` · live URL: https://www.arabic-keyboard.live/learn-arabic/grammar/possessive-idafa/
 - Prerequisites: `gram-article` · items: 33 (6 flagged for special attention)
 
 | ID | Category | Arabic (as implemented) | Plain / transliteration | English / explanation / notes | Flags | Priority | Decision | Source |
@@ -205,7 +209,7 @@ Decision key: ☐ approved · ☐ correction needed · ☐ uncertain. “Priorit
 
 ## Lesson 6: Arabic question words
 
-- Lesson ID: `gram-questions` · slug: `arabic-question-words` · proposed URL (not live): `/learn-arabic/grammar/arabic-question-words/`
+- Lesson ID: `gram-questions` · slug: `arabic-question-words` · live URL: https://www.arabic-keyboard.live/learn-arabic/grammar/arabic-question-words/
 - Prerequisites: `gram-nominal` · items: 33 (10 flagged for special attention)
 
 | ID | Category | Arabic (as implemented) | Plain / transliteration | English / explanation / notes | Flags | Priority | Decision | Source |
@@ -246,7 +250,7 @@ Decision key: ☐ approved · ☐ correction needed · ☐ uncertain. “Priorit
 
 ## Lesson 7: Present-tense verbs
 
-- Lesson ID: `gram-present` · slug: `present-tense-verbs` · proposed URL (not live): `/learn-arabic/grammar/present-tense-verbs/`
+- Lesson ID: `gram-present` · slug: `present-tense-verbs` · live URL: https://www.arabic-keyboard.live/learn-arabic/grammar/present-tense-verbs/
 - Prerequisites: `gram-nominal` · items: 34 (6 flagged for special attention)
 
 | ID | Category | Arabic (as implemented) | Plain / transliteration | English / explanation / notes | Flags | Priority | Decision | Source |
@@ -288,7 +292,7 @@ Decision key: ☐ approved · ☐ correction needed · ☐ uncertain. “Priorit
 
 ## Lesson 8: Basic negation and prepositions
 
-- Lesson ID: `gram-negation` · slug: `negation-prepositions` · proposed URL (not live): `/learn-arabic/grammar/negation-prepositions/`
+- Lesson ID: `gram-negation` · slug: `negation-prepositions` · live URL: https://www.arabic-keyboard.live/learn-arabic/grammar/negation-prepositions/
 - Prerequisites: `gram-nominal`, `gram-present` · items: 34 (11 flagged for special attention)
 
 | ID | Category | Arabic (as implemented) | Plain / transliteration | English / explanation / notes | Flags | Priority | Decision | Source |

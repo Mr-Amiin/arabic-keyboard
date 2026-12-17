@@ -58,7 +58,7 @@ if (suites.has("A")) {
       const added = nr.filter((u) => !or.includes(u)), removed = or.filter((u) => !nr.includes(u));
       ok(`${tag}: zero extra network requests vs baseline`, added.every((u) => /learn\/urls\.js$|learn-arabic\//.test(u)) && removed.length === 0, `added=${added} removed=${removed}`);
       ok(`${tag}: ad-domain requests identical to baseline (pre-existing <head> tag only)`, adReqs(n.reqs).length === adReqs(o.reqs).length, `${adReqs(n.reqs).length} vs ${adReqs(o.reqs).length}`);
-      if (p === "/learn-arabic/") ok(`${tag}: extra requests are only urls.js`, added.length === 1 && /urls\.js$/.test(added[0]), added.join());
+      if (p === "/learn-arabic/") { const count = (l) => l.filter((u) => /learn\/urls\.js$/.test(u)).length; ok(`${tag}: exactly one urls.js request on both trees and no additional request`, count(nr) === 1 && count(or) === 1 && added.length === 0, `new=${count(nr)} base=${count(or)} added=${added}`); }
       else {
         ok(`${tag}: page geometry identical to baseline (height/main/footer)`, a.scrollH === b.scrollH && a.mainH === b.mainH && a.footTop === b.footTop, `new ${a.scrollH}/${a.mainH}/${a.footTop} base ${b.scrollH}/${b.mainH}/${b.footTop}`);
         ok(`${tag}: no horizontal overflow introduced`, a.scrollW === b.scrollW, `${a.scrollW} vs ${b.scrollW}`);
@@ -133,17 +133,22 @@ if (suites.has("B")) {
 
 /* ======================= C. browser-side SEO / direct navigation ======================= */
 if (suites.has("C")) {
-  log("C. All 62 lesson URLs in the browser (direct navigation, desktop)");
+  log("C. All 62 lesson URLs and the 8 grammar URLs in the browser (direct navigation, desktop)");
   const ctx = await browser.newContext({ ...VIEWS.desktop, serviceWorkers: "block" }); const page = await ctx.newPage(); const errors = [];
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort()); page.on("pageerror", (e) => errors.push(e.message));
-  let bad = [];
+  let bad = [], badGrammar = [];
   for (const e of U.entries) {
+    const grammar = e.category === "grammar";
     const r = await page.goto(NEW + e.url); await page.waitForTimeout(250);
-    const d = await page.evaluate(() => ({ h1: document.querySelectorAll("h1").length, dash: /Your learning dashboard|Page not found/.test(document.querySelector("#learnApp h2")?.textContent || ""), has: !!document.querySelector("#learnApp h2"), canon: document.querySelector('link[rel=canonical]').href, robots: !!document.querySelector('meta[name=robots]'), title: document.title }));
-    if (r.status() !== 200 || d.h1 !== 1 || d.dash || !d.has || d.canon !== "https://www.arabic-keyboard.live" + e.url || d.robots) bad.push(e.url + " " + JSON.stringify(d));
+    const d = await page.evaluate(() => ({ h1: document.querySelectorAll("h1").length, dash: /Your learning dashboard|Page not found/.test(document.querySelector("#learnApp h2")?.textContent || ""), has: !!document.querySelector("#learnApp h2"), h2: document.querySelector("#learnApp h2")?.textContent || "", canon: document.querySelector('link[rel=canonical]').href, robots: document.querySelector('meta[name=robots]')?.content || "", internal: /\bDRAFT\b|UNREVIEWED|AWAITING [A-Z ]*TEACHER REVIEW/.test(document.body.textContent), learnApp: typeof window.LearnData !== "undefined" || typeof window.LearnUrls !== "undefined", details: document.querySelectorAll("#learnApp details").length, title: document.title }));
+    // grammar pages are public static lessons (no Learn application loaded, no review wording); no lesson has a robots meta
+    const common = r.status() !== 200 || d.h1 !== 1 || d.dash || !d.has || d.canon !== "https://www.arabic-keyboard.live" + e.url || d.robots !== "";
+    if (grammar) { if (common || d.internal || d.learnApp || !/^Grammar lesson \d of 8: /.test(d.h2) || d.details < 4) badGrammar.push(e.url + " " + JSON.stringify(d)); }
+    else if (common) bad.push(e.url + " " + JSON.stringify(d));
   }
   ok("all 62 URLs: 200, one H1, own lesson rendered (not dashboard/404), self-canonical, no robots meta", bad.length === 0, bad.join("\n"));
-  ok("all 62 URLs: no JavaScript errors", errors.length === 0, errors.slice(0, 3).join("|"));
+  ok("all 8 grammar URLs: 200, one H1, static lesson rendered (not dashboard/404), self-canonical, no robots meta, no review wording, no Learn application loaded, mini-check present", badGrammar.length === 0 && U.entries.filter((x) => x.category === "grammar").length === 8, badGrammar.join("\n"));
+  ok("all 70 URLs: no JavaScript errors", errors.length === 0, errors.slice(0, 3).join("|"));
   const miss = await page.goto(NEW + "/learn-arabic/letters/nope/"); ok("unknown lesson URL is a real 404", miss.status() === 404);
   await ctx.close();
 }

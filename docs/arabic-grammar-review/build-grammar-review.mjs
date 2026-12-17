@@ -1,8 +1,8 @@
-// Builds the Arabic GRAMMAR review package from grammar-drafts.json (the single source of the draft lessons):
+// Builds the Arabic GRAMMAR review package from grammar-drafts.json (the single source of the lessons):
 //   grammar-review-items.csv   one row per reviewable item, with blank teacher columns
 //   grammar-review-sheet.md    the same items grouped by lesson, for reading and annotating
 //   REVIEWER-GUIDE.md          how to review and record exact corrections
-//   MANIFEST.txt               SHA-256 hashes of the drafts and of every generated file, and the explicit UNREVIEWED status
+//   MANIFEST.txt               SHA-256 hashes of the lesson file and of every generated file, and the publication status
 // Run:    node docs/arabic-grammar-review/build-grammar-review.mjs          (writes the four files)
 //         node docs/arabic-grammar-review/build-grammar-review.mjs --check  (exits 1 if any file is stale; writes nothing)
 // Options: --dir <folder>  package folder to read from and write to (default: the folder of this script)
@@ -24,6 +24,10 @@ const DIR = opt("--dir", HERE);
 const REPO = opt("--repo", path.resolve(HERE, "../.."));
 const CHECK = argv.includes("--check");
 const PKG = "docs/arabic-grammar-review";          // path used in every reference, whatever --dir is
+const SITE = "https://www.arabic-keyboard.live";
+const STATEMENT = "These eight Arabic grammar lessons are publicly available in the Learn Arabic course. Qualified Arabic teacher review takes place while the content is live. This package records item-by-item teacher decisions and exact corrections.";
+const ITEM_STATUS = "PENDING TEACHER DECISION";    // internal to this package; no lesson page shows it
+const liveUrl = (slug) => `${SITE}/learn-arabic/grammar/${slug}/`;
 const DRAFTS = "grammar-drafts.json";
 const G = require(path.join(REPO, "assets/js/learn/grammar.js"));
 
@@ -171,7 +175,7 @@ lessons.forEach((l, li) => {
   };
   add("SUM", 1, base, ["/title", "/summary"], {
     field: "lesson title and summary", arabicList: arabicRuns(l.title + " " + l.summary), english: `Title: ${l.title}\nSummary: ${l.summary}`,
-    context: `Proposed URL (not live): /learn-arabic/grammar/${l.slug}/. Prerequisites: ${(l.prerequisites || []).join(", ") || "none"}.`,
+    context: `Live URL: ${liveUrl(l.slug)} Prerequisites: ${(l.prerequisites || []).join(", ") || "none"}.`,
     structure: `STRUCTURE ONLY: title (${l.title.length} characters) and summary (${l.summary.length} of 200 characters) present.`
   });
   l.explanation.forEach((b, j) => add("EXP", j + 1, `${base}/explanation/${j}`, ["/heading", "/text"], {
@@ -213,7 +217,7 @@ const COLUMNS = [
   ["item_id", (i) => i.id], ["lesson_no", (i) => i.lessonNo], ["lesson_id", (i) => i.lessonId], ["lesson_slug", (i) => i.lessonSlug], ["lesson_title", (i) => i.lessonTitle],
   ["category", (i) => i.category], ["field", (i) => i.field], ["arabic_as_implemented", (i) => i.arabic], ["plain_spelling", (i) => i.plain], ["transliteration", (i) => i.translit],
   ["english_text", (i) => i.english], ["context_notes", (i) => i.context], ["special_flags", (i) => i.special], ["automated_checks_STRUCTURE_ONLY", (i) => i.structure],
-  ["source", (i) => i.source], ["field_refs", (i) => i.fieldRefs], ["unicode_codepoints", (i) => i.codepoints], ["review_status", () => "UNREVIEWED"],
+  ["source", (i) => i.source], ["field_refs", (i) => i.fieldRefs], ["unicode_codepoints", (i) => i.codepoints], ["review_status", () => ITEM_STATUS],
   ["author_flag_for_teacher", (i) => i.flag], ["suggested_priority", (i) => i.priority], ["priority_reason", (i) => i.priorityReason],
   ["teacher_decision", () => ""], ["corrected_field_ref", () => ""], ["proposed_correction", () => ""], ["reviewer_comments", () => ""]
 ];
@@ -230,13 +234,13 @@ const signOff = [
 ];
 const md = [];
 md.push("# Arabic grammar review sheet", "");
-md.push(`Generated from \`${FILE_REF}\` by \`${PKG}/build-grammar-review.mjs\`. **Every item below is UNREVIEWED.** Nothing here has been approved or verified by a qualified Arabic teacher, and these lessons are **not** in the live course (the grammar catalogue is empty and no grammar page exists).`);
+md.push(`Generated from \`${FILE_REF}\` by \`${PKG}/build-grammar-review.mjs\`.`, "", STATEMENT, "", `Every item starts as ${ITEM_STATUS}: no teacher decision is recorded in this generated sheet.`);
 md.push("", `Read \`REVIEWER-GUIDE.md\` first. Record decisions in \`grammar-review-items.csv\` (same item IDs) or tick the boxes here. ${items.length} items in ${lessons.length} lessons.`);
-md.push("", "Decision key: ☐ approved · ☐ correction needed · ☐ uncertain. “Priority” is the author’s suggestion (flagged points are marked **high**), not a linguistic judgement. “STRUCTURE ONLY” checks were made by software and never mean an item is correct. Arabic text is shown with the marks exactly as implemented in the draft.", "");
+md.push("", "Decision key: ☐ approved · ☐ correction needed · ☐ uncertain. “Priority” is the author’s suggestion (flagged points are marked **high**), not a linguistic judgement. “STRUCTURE ONLY” checks were made by software and never mean an item is correct. Arabic text is shown with the marks exactly as implemented in the lesson.", "");
 lessons.forEach((l, li) => {
   const mine = items.filter((i) => i.lessonId === l.id);
   md.push(`## Lesson ${li + 1}: ${l.title}`, "");
-  md.push(`- Lesson ID: \`${l.id}\` · slug: \`${l.slug}\` · proposed URL (not live): \`/learn-arabic/grammar/${l.slug}/\``);
+  md.push(`- Lesson ID: \`${l.id}\` · slug: \`${l.slug}\` · live URL: ${liveUrl(l.slug)}`);
   md.push(`- Prerequisites: ${(l.prerequisites || []).map((p) => `\`${p}\``).join(", ") || "none"} · items: ${mine.length} (${mine.filter((i) => i.flag).length} flagged for special attention)`);
   md.push("", "| ID | Category | Arabic (as implemented) | Plain / transliteration | English / explanation / notes | Flags | Priority | Decision | Source |", "|---|---|---|---|---|---|---|---|---|");
   for (const i of mine) {
@@ -256,10 +260,12 @@ const sheet = md.join("\n");
 
 /* ---------------- reviewer guide ---------------- */
 const total = items.length;
-const guide = `# Reviewer guide — Arabic grammar lessons (DRAFT)
+const guide = `# Reviewer guide — Arabic grammar lessons
 
 ## What this is
-Eight beginner Arabic grammar lessons for the Learn Arabic Academy were **drafted by software** and have **not been reviewed or approved by any qualified Arabic teacher**. They are **not published**: they are not in the live course catalogue, no grammar page has been generated, and nothing here is verified. This package lets a qualified teacher check every explanation, example, common mistake and mini-check question, and record exact corrections.
+${STATEMENT}
+
+The eight beginner lessons were **drafted by software**. Learners can read them now, so an error you find may be visible to them: please report anything serious as soon as you find it, without waiting to finish.
 
 Automated tests can check **structure** (for example: every example contains Arabic letters and vowel marks, a quiz has a valid answer index and distinct choices, the consonants of a transliteration match the Arabic). They **cannot** tell whether an explanation is good teaching, whether a sentence is natural Modern Standard Arabic, whether a vowel mark or case ending is right, or whether an English translation is the best one. Every software check is labelled **STRUCTURE ONLY** and never means an item is correct.
 
@@ -268,9 +274,9 @@ Automated tests can check **structure** (for example: every example contains Ara
 |---|---|
 | \`grammar-review-items.csv\` | One row per reviewable item (${total} rows). Open in Excel/Sheets (UTF-8 with BOM, so Arabic displays correctly). **Fill in the last four columns.** |
 | \`grammar-review-sheet.md\` | The same items grouped by lesson, easier to read straight through. |
-| \`grammar-drafts.json\` | The eight draft lessons exactly as written. Every item points into this file (the \`source\` column). Do not edit it; send corrections back through the CSV. |
+| \`grammar-drafts.json\` | The eight lessons exactly as published (the file name is historical). Every item points into this file (the \`source\` column). Do not edit it; send corrections back through the CSV. |
 | \`build-grammar-review.mjs\` | Regenerates the CSV, the sheet, this guide and the manifest from \`grammar-drafts.json\`. |
-| \`MANIFEST.txt\` | SHA-256 hashes identifying the exact drafts and generated files, with the explicit UNREVIEWED status. |
+| \`MANIFEST.txt\` | SHA-256 hashes identifying the exact lesson file and generated files, with the publication status. |
 
 ## Contents
 - ${lessons.length} lessons, ${total} review items: ${Object.entries(KIND).map(([k, v]) => `${byKind[k]} ${v}`).join("; ")}.
@@ -287,7 +293,7 @@ Automated tests can check **structure** (for example: every example contains Ara
 ## How an item traces back to its lesson field
 - **item_id** is stable and positional: \`GR-<LESSON>-<KIND>-<NN>\`, for example \`GR-GENDER-EX-04\` is the 4th example of the gender lesson. Kinds: SUM (title and summary), EXP (explanation block), EX (example), MIS (common mistake), CHK (mini-check question).
 - **source** is \`${FILE_REF}#<JSON pointer>\` to the item. **field_refs** lists a JSON pointer for each individual field of the item (\`/ar\`, \`/translit\`, \`/en\`, \`/choices/2\`, \`/answerIndex\` …), so a correction can name exactly what to change.
-- IDs follow the order in the drafts. After corrections are applied the package is regenerated and IDs are re-issued, so please keep your returned file: it is the record of what was approved.
+- IDs follow the order in the lesson file. After corrections are applied the package is regenerated and IDs are re-issued, so please keep your returned file: it is the record of your decisions.
 
 ## What to look at in each lesson
 - **Definite article:** which letters are classed as sun and moon letters; how the lam of الـ is pronounced and written (sukun or shadda); the silent alif after another word; whether the transliteration conventions (\`al-\`, \`ash-\`, \`l-\`) are acceptable.
@@ -304,16 +310,16 @@ Automated tests can check **structure** (for example: every example contains Ara
 ## What the automated checks do and do not cover
 The column \`automated_checks_STRUCTURE_ONLY\` records what software verified. It never means a row is approved. In particular, software has **not** checked: grammar rules, naturalness of usage, correctness of vowel marks and case endings, correctness of English meanings, the answer keys, or the accuracy of any explanation.
 
-## Known limits of these drafts (for context)
+## Known limits of these lessons (for context)
 - Examples are Modern Standard Arabic written with full vowel marks, including case endings, because the lessons teach endings. The existing course shows vocabulary in dictionary (pausal) form.
 - The transliteration follows the existing course style (macrons, \`ʿ\`, \`l-\` for the silent alif of الـ) and is a guide only.
 - Some words used in examples are not in the course vocabulary. They have no vocabulary link.
 
 ## After the review
-A developer will apply corrections to \`grammar-drafts.json\` using the \`source\` and \`corrected_field_ref\` columns, regenerate this package and re-run the tests. The drafts will stay unpublished until the owner decides otherwise.
+A developer will apply corrections to \`grammar-drafts.json\` using the \`source\` and \`corrected_field_ref\` columns, regenerate this package and the lesson pages, and re-run the tests. Corrections reach learners when the site owner publishes the updated pages.
 
 ## Note on location
-This folder sits inside the website repository. If the site is published from the repository root, these files may be publicly reachable at their paths. They contain only draft course content, but publication is a decision for the site owner.
+This folder is part of the website repository and is publicly accessible. Anything you write in a copy stored here will be public, so agree with the site owner how to return your completed file.
 
 ${signOff.join("\n")}
 `;
@@ -332,20 +338,19 @@ const hashLines = [
 const manifest = [
   "Arabic grammar review package — MANIFEST",
   "",
-  "STATUS: UNREVIEWED.",
-  "Nothing in this package has been reviewed, approved or verified by a qualified Arabic teacher. The eight lessons are draft content: they are not in the live",
-  "course catalogue (assets/js/learn/grammar.js keeps RAW = []), no grammar page has been generated, and nothing is published.",
-  "All teacher decision, proposed correction and reviewer comment fields are blank. Every automated check in the package is STRUCTURE ONLY.",
+  "STATUS: PUBLISHED.",
+  STATEMENT,
+  `All teacher decision, proposed correction and reviewer comment fields are blank; each item is marked ${ITEM_STATUS}. Every automated check in the package is STRUCTURE ONLY.`,
   "",
   "Hash rule: SHA-256 of the file text with CRLF line endings normalised to LF, so the hashes are identical on Windows and Linux checkouts.",
   "Generator: docs/arabic-grammar-review/build-grammar-review.mjs (deterministic: no timestamps, fixed order). Check freshness with: node docs/arabic-grammar-review/build-grammar-review.mjs --check",
   "",
-  `Drafts: ${lessons.length} lessons, ${items.length} review items (${Object.entries(KIND).map(([k, v]) => `${byKind[k]} ${v}`).join("; ")}), ${flagged.length} flagged by the author.`,
+  `Contents: ${lessons.length} lessons, ${items.length} review items (${Object.entries(KIND).map(([k, v]) => `${byKind[k]} ${v}`).join("; ")}), ${flagged.length} flagged by the author.`,
   "",
-  "== Files (the drafts and everything generated from them) ==",
+  "== Files (the lesson file and everything generated from them) ==",
   ...hashLines,
   "",
-  "== Draft lesson records (SHA-256 of each record as compact JSON, keys in file order) ==",
+  "== Lesson records (SHA-256 of each record as compact JSON, keys in file order) ==",
   ...lessons.map((l) => `${sha(JSON.stringify(l))}  ${l.id}  ${l.slug}`),
   "",
   "== Validated against (structure only; informational) ==",

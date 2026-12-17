@@ -1,6 +1,6 @@
 // Tests for the Arabic GRAMMAR review package (docs/arabic-grammar-review/). They check structure, traceability, determinism and the
-// project boundaries. They do NOT and cannot show that any lesson is linguistically correct: the drafts are UNREVIEWED and need a
-// qualified Arabic teacher. Nothing here records or implies approval.
+// project boundaries. They do NOT and cannot show that any lesson is linguistically correct: the lessons are live while a
+// qualified Arabic teacher reviews them. Nothing here records or implies approval.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -47,6 +47,8 @@ const runBuilder = (dir, ...args) => spawnSync(process.execPath, [path.join(dir,
 const tempCopy = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), "grammar-review-")); fs.cpSync(PKG, d, { recursive: true }); return d; };
 const GENERATED = ["grammar-review-items.csv", "grammar-review-sheet.md", "REVIEWER-GUIDE.md", "MANIFEST.txt"];
 
+const STATEMENT = "These eight Arabic grammar lessons are publicly available in the Learn Arabic course. Qualified Arabic teacher review takes place while the content is live. This package records item-by-item teacher decisions and exact corrections.";
+
 // The expected lessons, exactly as specified for this milestone.
 const EXPECTED = [
   ["gram-article", "definite-article-sun-moon-letters", "Definite article: sun and moon letters"],
@@ -61,11 +63,10 @@ const EXPECTED = [
 
 /* ============================== the drafts ============================== */
 
-test("exactly eight drafts with the specified IDs, slugs and titles, marked UNREVIEWED", () => {
+test("exactly eight drafts with the specified IDs, slugs and titles, marked PUBLISHED", () => {
   assert.deepEqual(Object.keys(bundle), ["package", "status", "notice", "schema", "lessons"]);
-  assert.equal(bundle.status, "UNREVIEWED");
-  assert.match(bundle.notice, /NOT been reviewed or approved by a qualified Arabic teacher/);
-  assert.match(bundle.notice, /NOT in the live course catalogue/);
+  assert.equal(bundle.status, "PUBLISHED");
+  assert.equal(bundle.notice, STATEMENT);
   assert.equal(lessons.length, 8);
   assert.deepEqual(lessons.map((l) => [l.id, l.slug, l.title]), EXPECTED);
 });
@@ -187,11 +188,11 @@ test("every row's source reference resolves to its draft field, and the row matc
   }
 });
 
-test("all teacher decision, correction, field-reference and comment cells are blank, and every row is UNREVIEWED", () => {
+test("all teacher decision, correction, field-reference and comment cells are blank, and every row awaits a teacher decision", () => {
   const { rows } = csvRows();
   for (const r of rows) {
     for (const c of ["teacher_decision", "corrected_field_ref", "proposed_correction", "reviewer_comments"]) assert.equal(r[c], "", `${r.item_id}.${c}`);
-    assert.equal(r.review_status, "UNREVIEWED");
+    assert.equal(r.review_status, "PENDING TEACHER DECISION");
   }
   const sheet = lf(readPkg("grammar-review-sheet.md"));
   assert.equal((sheet.match(/☐ ☐ ☐/g) || []).length, rows.length, "one unticked decision box set per item");
@@ -217,9 +218,8 @@ test("automated checks are labelled STRUCTURE ONLY and no file claims approval o
   for (const f of [...GENERATED, "grammar-drafts.json"]) for (const sentence of readPkg(f).split(/(?<=[.!?])\s+|\n/)) if (claim.test(sentence)) assert.match(sentence, negated, `${f}: a positive approval claim: ${sentence.slice(0, 100)}`);
   assert.ok(claim.test("The lessons have been approved by a teacher.") && !negated.test("The lessons have been approved by a teacher."), "the detector does catch a positive claim");
   for (const f of ["REVIEWER-GUIDE.md", "MANIFEST.txt"]) assert.ok(readPkg(f).includes("STRUCTURE ONLY"), f);
-  assert.match(readPkg("MANIFEST.txt"), /^STATUS: UNREVIEWED\.$/m);
-  assert.match(readPkg("REVIEWER-GUIDE.md"), /not been reviewed or approved by any qualified Arabic teacher/);
-  assert.match(readPkg("grammar-review-sheet.md"), /Every item below is UNREVIEWED/);
+  assert.match(readPkg("MANIFEST.txt"), /^STATUS: PUBLISHED\.$/m);
+  assert.match(readPkg("grammar-review-sheet.md"), /Every item starts as PENDING TEACHER DECISION/);
 });
 
 test("author flags each point at a real item, and the flagged list is the same in the CSV and the sheet", () => {
@@ -242,8 +242,8 @@ test("the CSV and the Markdown sheet contain the same review items, in the same 
   const mdIds = mdRows.map((l) => l.split("|")[1].trim());
   assert.deepEqual(mdIds, rows.map((r) => r.item_id));
   mdRows.forEach((l, i) => { assert.ok(l.includes("`" + rows[i].source.split("#")[1] + "`"), rows[i].item_id + ": same source pointer"); assert.ok(l.includes(rows[i].category)); });
-  for (const [i, l] of lessons.entries()) assert.ok(sheet.includes(`## Lesson ${i + 1}: ${l.title}`) && sheet.includes(`/learn-arabic/grammar/${l.slug}/\``));
-  assert.ok(sheet.includes("(not live)"));
+  for (const [i, l] of lessons.entries()) assert.ok(sheet.includes(`## Lesson ${i + 1}: ${l.title}`));
+  for (const l of lessons) assert.ok(sheet.includes(`live URL: https://www.arabic-keyboard.live/learn-arabic/grammar/${l.slug}/`));
 });
 
 /* ============================== determinism and the manifest ============================== */
@@ -276,7 +276,7 @@ test("the package still verifies when every file has CRLF line endings (Windows 
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
-test("MANIFEST hashes identify the exact drafts, every generated file, each lesson record and the schema, and state UNREVIEWED", () => {
+test("MANIFEST hashes identify the exact drafts, every generated file, each lesson record and the schema, and state PUBLISHED", () => {
   const m = lf(readPkg("MANIFEST.txt"));
   const entries = [...m.matchAll(/^([0-9a-f]{64})  (\S+)(?:  (\S+))?$/gm)].map((x) => ({ hash: x[1], name: x[2], slug: x[3] }));
   const files = entries.filter((e) => e.name.startsWith(PKG_REL + "/"));
@@ -287,8 +287,7 @@ test("MANIFEST hashes identify the exact drafts, every generated file, each less
   assert.deepEqual(records.map((e) => [e.name, e.slug]), EXPECTED.map(([id, slug]) => [id, slug]));
   for (const e of records) assert.equal(e.hash, sha(JSON.stringify(lessons.find((l) => l.id === e.name))), e.name + ": record hash");
   assert.equal(entries.find((e) => e.name === "assets/js/learn/grammar.js").hash, sha(read("assets/js/learn/grammar.js")));
-  assert.match(m, /^STATUS: UNREVIEWED\.$/m);
-  assert.match(m, /Nothing in this package has been reviewed, approved or verified by a qualified Arabic teacher/);
+  assert.match(m, /^STATUS: PUBLISHED\.$/m);
   assert.match(m, /\(8 lesson-summary; 57 explanation; 96 example; 31 common-mistake; 66 mini-check\)/);
 });
 
@@ -311,43 +310,57 @@ test("any change to a draft, or a pre-filled teacher decision, is detected and c
   const d2 = tempCopy();
   try {
     const p = path.join(d2, "grammar-review-items.csv"), csv = lf(fs.readFileSync(p, "utf8"));   // normalised: a Windows checkout has CRLF on disk
-    const filled = csv.replace(/,UNREVIEWED,([^\n]*?),(high|standard),([^\n]*?),,,,\n/, (m0) => m0.replace(/,,,,\n$/, ",approved,,,\n"));
+    const filled = csv.replace(/,PENDING TEACHER DECISION,([^\n]*?),(high|standard),([^\n]*?),,,,\n/, (m0) => m0.replace(/,,,,\n$/, ",approved,,,\n"));
     assert.notEqual(filled, csv);
     fs.writeFileSync(p, filled);
     assert.equal(runBuilder(d2, "--check").status, 1, "a pre-filled decision is not accepted as the generated blank package");
   } finally { fs.rmSync(d2, { recursive: true, force: true }); }
 });
 
-/* ============================== boundaries ============================== */
+/* ============================== live publication ============================== */
 
-test("the real grammar catalogue is still empty, the drafts are not registered, and no grammar page exists", () => {
-  assert.deepEqual(G.RAW, []); assert.deepEqual(G.LESSONS, []); assert.deepEqual(G.ERRORS, []);
-  assert.equal((read("assets/js/learn/grammar.js").match(/const RAW = \[\];/g) || []).length, 1);
-  for (const l of lessons) { assert.equal(G.byId[l.id], undefined); assert.equal(U.pathFor("grammar/" + l.id), null); }
-  assert.equal(U.entries.length, 62); assert.equal(U.entries.filter((e) => e.category === "grammar").length, 0);
-  assert.ok(!fs.existsSync(path.join(ROOT, "learn-arabic/grammar")), "no grammar page directory");
-  const sitemap = read("sitemap.xml"); assert.equal((sitemap.match(/<loc>/g) || []).length, 78); assert.ok(!sitemap.includes("/grammar/"));
-  assert.doesNotMatch(read("learn-arabic/index.html"), /Grammar lessons|learn-arabic\/grammar|href="grammar\//);
-  assert.doesNotMatch(read("sw.js"), /grammar/i);
+test("all 258 item IDs, source references, field references and special-attention flags are unchanged by publication", () => {
+  const { rows } = csvRows();
+  assert.equal(rows.length, 258);
+  assert.equal(rows.filter((r) => r.author_flag_for_teacher).length, 53);
+  const record = JSON.stringify(rows.map((r) => [r.item_id, r.source, r.field_refs, r.author_flag_for_teacher]));
+  assert.equal(sha(record), "e27e77701c707de3ab5680bdf3b9d79dc7118784fd92f89de15d5d0b56683126");
 });
 
-test("the existing page generator still reports 62 lesson pages up to date", () => {
+test("the documentation describes live publication with concurrent teacher review", () => {
+  for (const f of ["grammar-drafts.json", "REVIEWER-GUIDE.md", "grammar-review-sheet.md", "MANIFEST.txt"]) assert.ok(readPkg(f).includes(STATEMENT), f);
+  for (const f of [...GENERATED, "grammar-drafts.json"]) assert.doesNotMatch(readPkg(f), /UNREVIEWED|unpublished|not published|proposed URL|\(not live\)|\(DRAFT\)|DRAFT CONTENT/i, f);
+});
+
+test("the review folder stays public: _config.yml does not exclude it", () => {
+  assert.doesNotMatch(read("_config.yml"), /^\s*-\s*["']?\/?docs(\/arabic-grammar-review[^\n]*|\/?["']?\s*)$/m);
+  assert.match(read("_config.yml"), /^\s*-\s*docs\/arabic-course-review\s*$/m);
+});
+
+/* ============================== boundaries ============================== */
+
+test("the grammar catalogue is the drafts file (single source); the lesson pages exist and are in the sitemap; the dashboard and service worker are untouched", () => {
+  assert.deepEqual(G.RAW, lessons, "the catalogue IS the drafts file's lessons");
+  assert.deepEqual(G.ERRORS, []);
+  assert.equal(G.LESSONS.length, 8);
+  for (const l of lessons) { assert.deepEqual(G.byId[l.id], l); assert.equal(U.pathFor("grammar/" + l.id), `/learn-arabic/grammar/${l.slug}/`); }
+  assert.equal(U.entries.length, 70); assert.equal(U.entries.filter((e) => e.category === "grammar").length, 8);
+  assert.deepEqual(fs.readdirSync(path.join(ROOT, "learn-arabic/grammar")).sort(), lessons.map((l) => l.slug).sort(), "exactly the eight lesson pages");
+  const sitemap = read("sitemap.xml"); assert.equal((sitemap.match(/<loc>/g) || []).length, 86); assert.equal((sitemap.match(/\/learn-arabic\/grammar\//g) || []).length, 8);
+  assert.doesNotMatch(read("learn-arabic/index.html"), /Grammar lessons|learn-arabic\/grammar|href="grammar\//, "the dashboard Grammar section belongs to a later phase");
+  assert.doesNotMatch(read("sw.js"), /grammar/i);
+});
+test("the page generator reports the 62 lesson pages and the 8 grammar lesson pages up to date", () => {
   const r = spawnSync(process.execPath, [path.join(ROOT, "scripts/build-learn-pages.mjs"), "--check"], { cwd: ROOT, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout.trim(), "up to date: 62 lesson pages + dashboard index");
+  assert.equal(r.stdout.trim(), "up to date: 62 lesson pages + 8 grammar lesson pages + dashboard index");
 });
 
 const git = (...args) => spawnSync("git", args, { cwd: ROOT, encoding: "utf8" });
 const inGit = fs.existsSync(path.join(ROOT, ".git")) && git("rev-parse", "--is-inside-work-tree").stdout.trim() === "true";
 
-test("milestone scope gate: the only changes in the working tree are the grammar review package and its tests", { skip: inGit ? false : "not a git work tree" }, () => {
-  const status = git("status", "--porcelain", "--untracked-files=all").stdout.split("\n").filter(Boolean).map((l) => l.slice(3).replace(/^"|"$/g, ""));
-  const outside = status.filter((p) => !p.startsWith("docs/arabic-grammar-review/") && !p.startsWith("tests/grammar-review/"));
-  assert.deepEqual(outside, [], "files changed outside the review package and its tests");
-});
-
-test("the existing Arabic course review package and the protected course files are untouched", { skip: inGit ? false : "not a git work tree" }, () => {
-  const paths = ["docs/arabic-course-review", "assets/js/learn/grammar.js", "assets/js/learn/urls.js", "scripts/build-learn-pages.mjs", "assets/js/learn/app.js", "assets/js/learn/progress.js", "assets/js/learn/journey.js", "assets/js/learn/review.js", "assets/js/learn/exercises.js", "assets/js/learn/stories.js", "assets/js/learn/sentences.js", "learn-arabic", "sitemap.xml", "sw.js"];
+test("the existing Arabic course review package, the 62 lesson pages, the dashboard and the other protected files are untouched in this phase", { skip: inGit ? false : "not a git work tree" }, () => {
+  const paths = ["docs/arabic-course-review", "assets/js/learn/urls.js", "assets/js/learn/app.js", "assets/js/learn/progress.js", "assets/js/learn/journey.js", "assets/js/learn/review.js", "assets/js/learn/exercises.js", "assets/js/learn/stories.js", "assets/js/learn/sentences.js", "learn-arabic/index.html", "learn-arabic/letters", "learn-arabic/harakat", "learn-arabic/vocabulary", "learn-arabic/conversations", "learn-arabic/reading", "sw.js", "robots.txt", "_config.yml", "scripts/indexnow-submit.py"];
   assert.equal(git("diff", "--quiet", "HEAD", "--", ...paths).status, 0, "tracked files unchanged");
   assert.equal(git("ls-files", "--others", "--exclude-standard", "--", ...paths).stdout.trim(), "", "no new untracked files in those paths");
 });

@@ -1,5 +1,5 @@
-// Shared fixtures for the grammar foundation tests. The lesson below is TEST DATA ONLY: it is never written to the real catalogue
-// (assets/js/learn/grammar.js stays empty) and it makes no claim about teacher review.
+// Shared fixtures for the grammar tests. The lesson below is TEST DATA ONLY: it is never written to the real drafts file
+// (docs/arabic-grammar-review/grammar-drafts.json, the single source of the catalogue) and it makes no claim about teacher review.
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

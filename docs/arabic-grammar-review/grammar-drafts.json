@@ -1,7 +1,7 @@
 {
   "package": "arabic-grammar-review",
-  "status": "UNREVIEWED",
-  "notice": "DRAFT CONTENT. These eight grammar lessons have NOT been reviewed or approved by a qualified Arabic teacher and are NOT in the live course catalogue (assets/js/learn/grammar.js keeps RAW = []). They exist only so that a teacher can review them. Do not publish or describe them as verified.",
+  "status": "PUBLISHED",
+  "notice": "These eight Arabic grammar lessons are publicly available in the Learn Arabic course. Qualified Arabic teacher review takes place while the content is live. This package records item-by-item teacher decisions and exact corrections.",
   "schema": "assets/js/learn/grammar.js",
   "lessons": [
     {

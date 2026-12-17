@@ -65,6 +65,10 @@ for (const [name, ok] of [["AdSense verification meta", HEAD_TAIL.includes('name
 
 /* ---------- lesson renderers: static, crawlable copy of what the interactive view shows ---------- */
 const lessonList = U.entries;
+// The eight Arabic grammar pages are public lessons: generated and listed in the sitemap. They are not yet part of the dashboard lesson
+// directory, so the dashboard list is kept separate from the sitemap list (which is every lesson page).
+const GRAMMAR = lessonList.filter((e) => e.category === "grammar");
+const dashboardList = lessonList.filter((e) => e.category !== "grammar");
 const idx = (e) => lessonList.filter((x) => x.kind === e.kind);
 const neighbours = (e) => { const g = idx(e), i = g.indexOf(e); return { prev: g[i - 1] || null, next: g[i + 1] || null }; };
 const back = `<nav class="lx-back">${link(DASH, "← Dashboard")}</nav>`;
@@ -213,29 +217,36 @@ kinds.reading = (e) => {
   };
 };
 
-/* Grammar lessons: rendered only from validated catalogue records (grammar.js). The catalogue is empty in P5-1, so this never runs yet.
-   The page is static, crawlable copy; it makes no claim about teacher review because the schema carries no such field. */
+/* Grammar lessons: rendered only from the validated catalogue (grammar.js, which reads docs/arabic-grammar-review/grammar-drafts.json).
+   The page is static, crawlable copy and is deliberately NOT mounted by the Learn app (see buildPageRaw): the Learn app has no grammar route
+   and would replace the lesson with the dashboard. It records no progress and makes no claim of teacher approval or verification. */
+const ARABIC_RUN = /[\u0600-\u06FF]+(?: [\u0600-\u06FF]+)*/g;
+const rich = (s) => esc(s).replace(ARABIC_RUN, (m) => `<span class="lx-ar" lang="ar" dir="rtl">${m}</span>`);   // inline Arabic keeps its own direction
+const paras = (s) => s.split("\n").map((l) => `<p>${rich(l)}</p>`).join("");
+const plainOf = (s) => s.replace(/[\u064B-\u0652\u0670]/g, "");   // the plain spelling is the vowelled text without its marks
 kinds.grammar = (e) => {
   const g = G.byId[e.key], { prev, next } = neighbours(e), n = idx(e).indexOf(e) + 1, total = idx(e).length;
   const titleOf = (x) => G.byId[x.key].title;
-  const explanation = g.explanation.map((b) => `<h3 class="lx-h3">${esc(b.heading)}</h3><p>${esc(b.text)}</p>`).join("");
-  const exs = g.examples.map((x) => `<li class="lx-ex">${ar(x.ar, "lx-ex-ar")}<div><b>${esc(x.translit)}</b> — ${esc(x.en)}</div></li>`).join("");
-  const mistakes = g.mistakes.length ? `<h3 class="lx-h3">Common mistakes</h3><ul>${g.mistakes.map((m) => `<li>${m.ar ? ar(m.ar, "lx-ex-ar") + " " : ""}${esc(m.text)}</li>`).join("")}</ul>` : "";
-  const checks = `<h3 class="lx-h3">Mini-check</h3><ol>${g.check.map((k) => `<li><p>${esc(k.prompt)}</p><ul>${k.choices.map((c) => `<li>${esc(c)}</li>`).join("")}</ul><details><summary>Show the answer</summary><p><b>${esc(k.choices[k.answerIndex])}</b> — ${esc(k.explain)}</p></details></li>`).join("")}</ol>`;
-  const staticHtml = `${back}<article><h2 class="lx-h">Grammar lesson ${n} of ${total}: ${esc(g.title)}</h2>${explanation}` +
+  const explanation = g.explanation.map((b) => `<h3 class="lx-h3">${rich(b.heading)}</h3>${paras(b.text)}`).join("");
+  const exs = g.examples.map((x) => `<li class="lx-ex">${ar(x.ar, "lx-ex-ar")}<div><b>${esc(x.translit)}</b> — ${rich(x.en)}<br><small>Plain spelling: ${ar(plainOf(x.ar))}</small></div></li>`).join("");
+  const mistakes = g.mistakes.length ? `<h3 class="lx-h3">Common mistakes</h3><ul>${g.mistakes.map((m) => `<li>${m.ar ? ar(m.ar, "lx-ex-ar") + " " : ""}${rich(m.text)}</li>`).join("")}</ul>` : "";
+  const checks = `<h3 class="lx-h3">Mini-check</h3><p class="lx-small">Try each question, then open “Show the answer”. These questions are not scored and nothing you choose is saved.</p><ol>${g.check.map((k) => `<li><p>${rich(k.prompt)}</p><ul>${k.choices.map((c) => `<li>${rich(c)}</li>`).join("")}</ul><details><summary>Show the answer</summary><p><b>${rich(k.choices[k.answerIndex])}</b> — ${rich(k.explain)}</p></details></li>`).join("")}</ol>`;
+  const staticHtml = `${back}<article><h2 class="lx-h">Grammar lesson ${n} of ${total}: ${rich(g.title)}</h2>${explanation}` +
     `<h3 class="lx-h3">Examples</h3><ul class="lx-exs">${exs}</ul>${mistakes}${checks}` +
-    pager(prev, next, titleOf) + `</article>`;
+    `<div class="lx-pager">${prev ? link(prev.url, "← " + rich(titleOf(prev)), "lx-btn lx-btn-alt") : "<span></span>"}${next ? link(next.url, rich(titleOf(next)) + " →", "lx-btn lx-btn-alt") : "<span></span>"}</div></article>`;
+  const chip = (href, text) => ({ href, text, html: rich(text) });
   const related = [
-    ...(g.prerequisites || []).map((id) => ({ href: url("grammar/" + id), text: `${G.byId[id].title} (learn this first)` })),
-    ...[prev, next].filter(Boolean).map((x) => ({ href: x.url, text: `${titleOf(x)} (${x === prev ? "previous" : "next"} grammar lesson)` })),
+    ...(g.prerequisites || []).map((id) => chip(url("grammar/" + id), `${G.byId[id].title} (learn this first)`)),
+    ...[prev, next].filter(Boolean).map((x) => chip(x.url, `${titleOf(x)} (${x === prev ? "previous" : "next"} grammar lesson)`)),
     { href: "/arabic-keyboard/", text: "Arabic keyboard" }
   ];
   return {
     title: `Arabic Grammar: ${g.title} | Learn Arabic`,
     h1: `Arabic grammar: ${g.title}`,
+    h1Html: `Arabic grammar: ${rich(g.title)}`,
     eyebrow: `Grammar · Lesson ${n} of ${total}`,
     intro: g.summary,
-    description: clip(`${g.summary} Explanation, examples with transliteration, common mistakes and a mini-check.`, 160),
+    description: clip(g.summary, 160),
     crumb: g.title, staticHtml, extra: "", related
   };
 };
@@ -250,10 +261,16 @@ function buildPageRaw(e) {
     { "@type": "ListItem", position: 1, name: "الرئيسية", item: SITE + "/" },
     { "@type": "ListItem", position: 2, name: "تعلّم العربية", item: SITE + DASH },
     { "@type": "ListItem", position: 3, name: c.crumb, item: canonical }] };
-  const related = `<nav class="lx-intro lx-related" aria-labelledby="lxRel"><h2 id="lxRel">Related lessons and resources</h2><div class="lx-tools">${c.related.map((r) => link(r.href, esc(r.text), "lx-chip")).join("")}${link(DASH, "← Learn Arabic dashboard", "lx-chip")}</div></nav>`;
-  const mount = MAIN_BLOCK.replace(/<div id="learnApp"([^>]*)>[\s\S]*?<\/div>/, (m, attrs) =>
-    `<div id="learnApp"${attrs.replace(' aria-live="off"', ' aria-live="off" data-route="' + e.route + '"')}>${c.staticHtml}</div>`);
+  const related = `<nav class="lx-intro lx-related" aria-labelledby="lxRel"><h2 id="lxRel">Related lessons and resources</h2><div class="lx-tools">${c.related.map((r) => link(r.href, r.html || esc(r.text), "lx-chip")).join("")}${link(DASH, "← Learn Arabic dashboard", "lx-chip")}</div></nav>`;
+  // A grammar page is a plain static document: the same site chrome, but no Learn app (no audio bar, typing panel, keyboard host or Learn
+  // scripts). The Learn app has no grammar route, so loading it would replace the lesson with the dashboard. data-route stays as an inert marker.
+  const isGrammar = e.kind === "grammar";
+  const mount = isGrammar
+    ? `<div class="lx lx-main" lang="en" dir="ltr" data-i18n-skip>\n  <div id="learnApp" aria-live="off" data-route="${e.route}">${c.staticHtml}</div>\n</div>\n\n`
+    : MAIN_BLOCK.replace(/<div id="learnApp"([^>]*)>[\s\S]*?<\/div>/, (m, attrs) =>
+        `<div id="learnApp"${attrs.replace(' aria-live="off"', ' aria-live="off" data-route="' + e.route + '"')}>${c.staticHtml}</div>`);
   if (!mount.includes(`data-route="${e.route}"`)) throw new Error("could not mount lesson into #learnApp for " + e.route);
+  const rest = isGrammar ? REST.replace(/[ \t]*<script src="[^"]*assets\/js\/learn\/[^"]*"[^>]*><\/script>\n?/g, "") : REST;
   return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -281,7 +298,7 @@ ${BODY_TOP}<nav class="breadcrumbs wrap lang-en" aria-label="Breadcrumb"><a href
   <div class="wrap">
 <section class="hero compact">
   <span class="eyebrow lang-en">${esc(c.eyebrow)}</span>
-  <h1 class="lang-en" lang="en" dir="ltr" data-i18n-skip>${esc(c.h1)}</h1>
+  <h1 class="lang-en" lang="en" dir="ltr" data-i18n-skip>${c.h1Html || esc(c.h1)}</h1>
   <p class="lead lang-en" lang="en" dir="ltr" data-i18n-skip>${esc(c.intro)}</p>
 </section>
 
@@ -290,11 +307,11 @@ ${c.extra ? c.extra + "\n" : ""}${related}
 </div>
 
   </div>
-${REST}`;
+${rest}`;
 }
 
 /* ---------- dashboard: static, crawlable index of every lesson page (between markers, regenerated each run) ---------- */
-const GROUPS = [["letters", "Alphabet letters"], ["harakat", "Harakat (short vowel marks)"], ["vocabulary", "Vocabulary by topic"], ["conversations", "Conversations"], ["reading", "Reading comprehension"], ...(U.entries.some((x) => x.category === "grammar") ? [["grammar", "Grammar lessons"]] : [])];
+const GROUPS = [["letters", "Alphabet letters"], ["harakat", "Harakat (short vowel marks)"], ["vocabulary", "Vocabulary by topic"], ["conversations", "Conversations"], ["reading", "Reading comprehension"]];
 const labelOf = (e) => ({
   letter: () => { const l = byLetter[e.key]; return `${l.letter} ${l.nameEn}`; },
   harakat: () => D.HARAKAT_LESSONS.find((x) => x.id === e.key).title,
@@ -308,8 +325,8 @@ const indexRegion = () => `${INDEX_START}
   <section class="lx-intro lx-lesson-index" aria-labelledby="lxAllLessons">
     <h2 id="lxAllLessons">Browse all lessons</h2>
     <details>
-      <summary>All ${lessonList.length} lesson pages: ${GROUPS.length > 5 ? "letters, harakat, vocabulary, conversations, reading and grammar" : "letters, harakat, vocabulary, conversations and reading"}</summary>
-${GROUPS.map(([cat, name]) => { const es = lessonList.filter((x) => x.category === cat); return `      <h3 class="lx-h3">${name} (${es.length})</h3>\n      <div class="lx-tools">${es.map((x) => link(x.path, esc(labelOf(x)), "lx-chip")).join("")}</div>`; }).join("\n")}
+      <summary>All ${dashboardList.length} lesson pages: letters, harakat, vocabulary, conversations and reading</summary>
+${GROUPS.map(([cat, name]) => { const es = dashboardList.filter((x) => x.category === cat); return `      <h3 class="lx-h3">${name} (${es.length})</h3>\n      <div class="lx-tools">${es.map((x) => link(x.path, esc(labelOf(x)), "lx-chip")).join("")}</div>`; }).join("\n")}
     </details>
   </section>
   ${INDEX_END}`;
@@ -350,16 +367,27 @@ const write = (rel, content) => {
   fs.writeFileSync(abs, cur !== null && cur.includes("\r\n") ? lf(content).replace(/\n/g, "\r\n") : lf(content));
 };
 const seenTitles = new Set(), seenDesc = new Set();
+// Everything is BUILT first and only then written, so an error while building (an invalid catalogue, a duplicate title, a template problem)
+// can never leave a half-written result behind.
+const outputs = [];
 for (const e of lessonList) {
   const html = buildPage(e);
-  write(`learn-arabic/${e.path}index.html`, html);
   const t = /<title>([^<]*)<\/title>/.exec(html)[1], d = /name="description" content="([^"]*)"/.exec(html)[1];
   if (seenTitles.has(t) || seenDesc.has(d)) throw new Error("duplicate title/description for " + e.url);
   seenTitles.add(t); seenDesc.add(d);
+  outputs.push([`learn-arabic/${e.path}index.html`, html]);
 }
-write("learn-arabic/index.html", updateDashboard(readText("learn-arabic/index.html")));
-if (SITEMAP) write("sitemap.xml", updateSitemap(readText("sitemap.xml")));
+outputs.push(["learn-arabic/index.html", updateDashboard(readText("learn-arabic/index.html"))]);
+if (SITEMAP) outputs.push(["sitemap.xml", updateSitemap(readText("sitemap.xml"))]);
+// learn-arabic/grammar/ is owned entirely by this generator. A folder there that no catalogue lesson produces (for example after a slug was
+// renamed) is an orphan: reported as out of date by --check and removed by a normal run, so exactly the catalogue's pages exist.
+const grammarDir = path.join(ROOT, "learn-arabic", "grammar");
+const orphans = fs.existsSync(grammarDir) ? fs.readdirSync(grammarDir, { withFileTypes: true }).filter((d) => !(d.isDirectory() && GRAMMAR.some((e) => e.slug === d.name))).map((d) => d.name) : [];
+for (const [rel, content] of outputs) write(rel, content);
+for (const name of orphans) { if (CHECK) stale.push(`learn-arabic/grammar/${name}`); else fs.rmSync(path.join(grammarDir, name), { recursive: true, force: true }); }
+if (!GRAMMAR.length && fs.existsSync(grammarDir) && !CHECK && !fs.readdirSync(grammarDir).length) fs.rmdirSync(grammarDir);
+const counts = `${dashboardList.length} lesson pages${GRAMMAR.length ? ` + ${GRAMMAR.length} grammar lesson pages` : ""}`;
 if (CHECK) {
   if (stale.length) { console.error("OUT OF DATE:\n  " + stale.join("\n  ")); process.exit(1); }
-  console.log(`up to date: ${lessonList.length} lesson pages + dashboard index${SITEMAP ? " + sitemap" : ""}`);
-} else console.log(`wrote ${lessonList.length} lesson pages, the dashboard lesson index${SITEMAP ? " and sitemap.xml" : ""}`);
+  console.log(`up to date: ${counts} + dashboard index${SITEMAP ? " + sitemap" : ""}`);
+} else console.log(`wrote ${dashboardList.length} lesson pages${GRAMMAR.length ? `, ${GRAMMAR.length} grammar lesson pages` : ""}, the dashboard lesson index${SITEMAP ? " and sitemap.xml" : ""}`);
