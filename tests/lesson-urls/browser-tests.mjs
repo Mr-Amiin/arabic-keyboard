@@ -211,6 +211,240 @@ if (suites.has("D")) {
   ok("LIVE dashboard: re-rendering the dashboard (hash navigation) issues NO second ad request", dd.pushes === 1 && dd.slots === 0, JSON.stringify(dd)); await L4.ctx.close();
 }
 
+/* ======================= E. progressive grammar mini-checks ======================= */
+if (suites.has("E")) {
+  log("E. Grammar mini-checks (enhanced, static fallback, retry/reset, accessibility and isolation)");
+  const grammarEntries = U.entries.filter((entry) => entry.category === "grammar");
+  ok("all eight grammar lessons are registered for the mini-check suite", grammarEntries.length === 8, String(grammarEntries.length));
+
+  const ctx = await browser.newContext({ ...VIEWS.desktop, serviceWorkers: "block" });
+  const page = await ctx.newPage();
+  const errors = [], requests = [];
+  await page.addInitScript(() => {
+    const effects = window.__gcheckEffects = { storage: 0, cookie: 0, fetch: 0, xhr: 0, beacon: 0 };
+    try {
+      for (const method of ["setItem", "removeItem", "clear"]) {
+        const original = Storage.prototype[method];
+        Storage.prototype[method] = function (...args) { effects.storage++; return original.apply(this, args); };
+      }
+    } catch {}
+    if (typeof window.fetch === "function") {
+      const original = window.fetch;
+      window.fetch = function (...args) { effects.fetch++; return original.apply(this, args); };
+    }
+    if (window.XMLHttpRequest) {
+      const original = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.send = function (...args) { effects.xhr++; return original.apply(this, args); };
+    }
+    if (window.Navigator && Navigator.prototype.sendBeacon) {
+      const original = Navigator.prototype.sendBeacon;
+      Navigator.prototype.sendBeacon = function (...args) { effects.beacon++; return original.apply(this, args); };
+    }
+    try {
+      const descriptor = Object.getOwnPropertyDescriptor(Document.prototype, "cookie");
+      if (descriptor && descriptor.get && descriptor.set) {
+        Object.defineProperty(Document.prototype, "cookie", {
+          configurable: true,
+          enumerable: descriptor.enumerable,
+          get() { return descriptor.get.call(this); },
+          set(value) { effects.cookie++; return descriptor.set.call(this, value); }
+        });
+      }
+    } catch {}
+  });
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("request", (request) => requests.push(request.url()));
+
+  let totalQuestions = 0;
+  let firstGrammarPath = "";
+  for (const entry of grammarEntries) {
+    if (!firstGrammarPath) firstGrammarPath = entry.url;
+    const response = await page.goto(NEW + entry.url, { waitUntil: "load" });
+    await page.evaluate(() => document.fonts ? document.fonts.ready.then(() => true) : true);
+    await page.waitForTimeout(80);
+    const state = await page.evaluate(() => {
+      const questions = [...document.querySelectorAll("li[data-gcheck-question]")];
+      return {
+        questions: questions.length,
+        toolsVisible: !!document.querySelector("[data-gcheck-tools]") && !document.querySelector("[data-gcheck-tools]").hidden,
+        allEnhanced: questions.length > 0 && questions.every((question) => {
+          const options = question.querySelector("[data-gcheck-options]");
+          const fallback = question.querySelector("ul[data-gcheck-fallback-choices]");
+          const answer = question.querySelector("details[data-gcheck-fallback-answer]");
+          const buttons = options ? [...options.querySelectorAll("button[data-gcheck-choice]")] : [];
+          return buttons.length === 4 && buttons.every((button) => button.type === "button" && !!button.textContent.trim()) &&
+            fallback?.hidden === true && answer?.hidden === true;
+        }),
+        scriptCount: [...document.scripts].filter((script) => /\/assets\/js\/grammar-check\.js$/.test(script.src)).length,
+        learnScripts: [...document.scripts].filter((script) => /\/assets\/js\/learn\//.test(script.src)).length,
+        overflow: document.documentElement.scrollWidth > innerWidth + 1
+      };
+    });
+    totalQuestions += state.questions;
+    ok(`${entry.url}: 200, ${state.questions} enhanced questions, four native buttons each, fallback retained`,
+      response?.status() === 200 && state.questions > 0 && state.toolsVisible && state.allEnhanced &&
+      state.scriptCount === 1 && state.learnScripts === 0 && !state.overflow, JSON.stringify(state));
+  }
+  ok("all eight lesson pages expose exactly 66 interactive questions", totalQuestions === 66, String(totalQuestions));
+
+  await page.goto(NEW + U.pathFor("letter/alif"), { waitUntil: "load" });
+  const nonGrammarScriptCount = await page.locator('script[src$="/assets/js/grammar-check.js"]').count();
+  ok("existing non-grammar lesson pages do not load the grammar controller", nonGrammarScriptCount === 0, String(nonGrammarScriptCount));
+
+  await page.goto(NEW + firstGrammarPath, { waitUntil: "load" });
+  ok("grammar page load does not steal keyboard focus", await page.evaluate(() => document.activeElement === document.body));
+  await page.evaluate(() => document.fonts ? document.fonts.ready.then(() => true) : true);
+  await page.waitForTimeout(120);
+  const themeState = await page.evaluate(() => {
+    const button = document.querySelector("button[data-gcheck-choice]");
+    const light = getComputedStyle(button).backgroundColor;
+    document.documentElement.setAttribute("data-theme", "dark");
+    const dark = getComputedStyle(button).backgroundColor;
+    return { light, dark, surface: getComputedStyle(document.documentElement).getPropertyValue("--surface").trim() };
+  });
+  ok("grammar controls follow the existing light/dark theme tokens", themeState.light !== themeState.dark && !!themeState.surface, JSON.stringify(themeState));
+  const accessibilityState = await page.evaluate(() => {
+    const buttons = [...document.querySelectorAll("button[data-gcheck-choice]")];
+    const feedback = [...document.querySelectorAll("[data-gcheck-feedback]")];
+    return {
+      nativeButtons: buttons.length > 0 && buttons.every((button) => button.tagName === "BUTTON" && button.type === "button" && !!button.textContent.trim()),
+      describedBy: buttons.every((button) => { const id = button.getAttribute("aria-describedby"); return !!id && !!document.getElementById(id); }),
+      labelledGroup: [...document.querySelectorAll("[data-gcheck-options]")].every((group) => group.getAttribute("role") === "group" && !!document.getElementById(group.getAttribute("aria-labelledby"))),
+      liveRegions: feedback.length > 0 && feedback.every((node) => node.getAttribute("role") === "status" && node.getAttribute("aria-live") === "polite")
+    };
+  });
+  ok("answer controls have accessible names, prompt-labelled groups, feedback descriptions and polite live regions", accessibilityState.nativeButtons && accessibilityState.describedBy && accessibilityState.labelledGroup && accessibilityState.liveRegions, JSON.stringify(accessibilityState));
+  const effectsBefore = await page.evaluate(() => ({ ...window.__gcheckEffects }));
+  const analyticsBefore = await page.evaluate(() => ({ dataLayer: Array.isArray(window.dataLayer) ? JSON.stringify(window.dataLayer) : null, gtag: typeof window.gtag }));
+  const requestsBefore = requests.length;
+  const firstQuestion = page.locator("li[data-gcheck-question]").first();
+  const answerIndex = Number(await firstQuestion.getAttribute("data-answer-index"));
+  const wrongIndex = (answerIndex + 1) % 4;
+  await firstQuestion.locator(`[data-gcheck-choice="${wrongIndex}"]`).click();
+  let feedbackState = await page.evaluate(() => {
+    const question = document.querySelector("li[data-gcheck-question]");
+    const feedback = question.querySelector("[data-gcheck-feedback]");
+    const score = document.querySelector("[data-gcheck-score]");
+    return {
+      text: feedback.textContent,
+      wrong: !!question.querySelector("[data-gcheck-choice].is-wrong"),
+      correct: !!question.querySelector("[data-gcheck-choice].is-right"),
+      disabled: [...question.querySelectorAll("[data-gcheck-choice]")].every((button) => button.disabled),
+      selectedPressed: question.querySelector("[data-gcheck-choice].is-wrong")?.getAttribute("aria-pressed") === "true",
+      score: score.textContent,
+      retryVisible: !question.querySelector("[data-gcheck-retry]").hidden,
+      focusOnRetry: document.activeElement.matches("button[data-gcheck-retry]")
+    };
+  });
+  ok("wrong answer shows a clear correction, explanation, symbols and temporary score", /✗ Not quite/.test(feedbackState.text) && feedbackState.text.length > 30 &&
+    feedbackState.wrong && feedbackState.correct && feedbackState.disabled && feedbackState.selectedPressed && /0 correct out of 1 attempted/.test(feedbackState.score) && feedbackState.retryVisible && feedbackState.focusOnRetry,
+    JSON.stringify(feedbackState));
+
+  await firstQuestion.locator("[data-gcheck-retry]").click();
+  const retryState = await page.evaluate(() => {
+    const question = document.querySelector("li[data-gcheck-question]");
+    return {
+      enabled: [...question.querySelectorAll("[data-gcheck-choice]")].every((button) => !button.disabled),
+      feedbackEmpty: !question.querySelector("[data-gcheck-feedback]").textContent.trim(),
+      retryHidden: question.querySelector("[data-gcheck-retry]").hidden,
+      score: document.querySelector("[data-gcheck-score]").textContent,
+      focusReturned: document.activeElement.matches("button[data-gcheck-choice]")
+    };
+  });
+  ok("individual retry re-enables the choices, clears feedback and returns focus", retryState.enabled && retryState.feedbackEmpty && retryState.retryHidden && /0 correct out of 0 attempted/.test(retryState.score) && retryState.focusReturned, JSON.stringify(retryState));
+
+  await firstQuestion.locator(`[data-gcheck-choice="${answerIndex}"]`).click();
+  const correctState = await page.evaluate(() => ({
+    text: document.querySelector("li[data-gcheck-question] [data-gcheck-feedback]").textContent,
+    score: document.querySelector("[data-gcheck-score]").textContent
+  }));
+  ok("correct answer gives positive feedback and updates the score", /✓ Correct/.test(correctState.text) && /1 correct out of 1 attempted/.test(correctState.score), JSON.stringify(correctState));
+
+  await page.locator("[data-gcheck-reset]").click();
+  const resetState = await page.evaluate(() => ({
+    score: document.querySelector("[data-gcheck-score]").textContent,
+    allEnabled: [...document.querySelectorAll("[data-gcheck-choice]")].every((button) => !button.disabled),
+    feedbackCleared: [...document.querySelectorAll("[data-gcheck-feedback]")].every((node) => !node.textContent.trim()),
+    focusReturned: document.activeElement.matches("button[data-gcheck-choice]")
+  }));
+  ok("reset-all clears the temporary score and all answers and returns focus", /0 correct out of 0 attempted/.test(resetState.score) && resetState.allEnabled && resetState.feedbackCleared && resetState.focusReturned, JSON.stringify(resetState));
+
+  const secondQuestion = page.locator("li[data-gcheck-question]").nth(1);
+  const secondAnswer = Number(await secondQuestion.getAttribute("data-answer-index"));
+  await secondQuestion.locator(`[data-gcheck-choice="${secondAnswer}"]`).focus();
+  await page.keyboard.press("Enter");
+  const enterWorked = await secondQuestion.locator("[data-gcheck-feedback]").textContent();
+  ok("answer buttons work with the Enter key", /✓ Correct/.test(enterWorked || ""), enterWorked || "");
+
+  const thirdQuestion = page.locator("li[data-gcheck-question]").nth(2);
+  const thirdAnswer = Number(await thirdQuestion.getAttribute("data-answer-index"));
+  await thirdQuestion.locator(`[data-gcheck-choice="${thirdAnswer}"]`).focus();
+  await page.keyboard.press("Space");
+  const spaceWorked = await thirdQuestion.locator("[data-gcheck-feedback]").textContent();
+  ok("answer buttons work with the Space key", /✓ Correct/.test(spaceWorked || ""), spaceWorked || "");
+
+  const effectsAfter = await page.evaluate(() => ({ ...window.__gcheckEffects }));
+  const analyticsAfter = await page.evaluate(() => ({ dataLayer: Array.isArray(window.dataLayer) ? JSON.stringify(window.dataLayer) : null, gtag: typeof window.gtag }));
+  ok("answering, retrying and resetting make no storage, cookie, fetch, XHR or beacon writes",
+    JSON.stringify(effectsBefore) === JSON.stringify(effectsAfter), JSON.stringify({ before: effectsBefore, after: effectsAfter }));
+  ok("mini-check interaction leaves the existing dataLayer and gtag availability unchanged", JSON.stringify(analyticsBefore) === JSON.stringify(analyticsAfter), JSON.stringify({ before: analyticsBefore, after: analyticsAfter }));
+  ok("mini-check interaction makes no additional network request", requests.length === requestsBefore, `${requestsBefore} before; ${requests.length} after`);
+  ok("no browser JavaScript errors during grammar flows", errors.length === 0, errors.join(" | "));
+  await ctx.close();
+
+  const mobileCtx = await browser.newContext({ ...VIEWS.mobile, serviceWorkers: "block" });
+  const mobilePage = await mobileCtx.newPage();
+  await mobilePage.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  await mobilePage.goto(NEW + firstGrammarPath, { waitUntil: "load" });
+  await mobilePage.locator("button[data-gcheck-choice]").first().click();
+  const mobileState = await mobilePage.evaluate(() => ({
+    width: innerWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    allTargetsAtLeast44px: [...document.querySelectorAll("button[data-gcheck-choice],button[data-gcheck-reset],button[data-gcheck-retry]:not([hidden])")].every((button) => button.getBoundingClientRect().height >= 44),
+    optionCount: document.querySelectorAll("button[data-gcheck-choice]").length
+  }));
+  ok("mobile layout has no horizontal overflow and visible answer/reset/retry targets are at least 44px", mobileState.scrollWidth <= mobileState.width + 1 && mobileState.allTargetsAtLeast44px && mobileState.optionCount > 0, JSON.stringify(mobileState));
+  await mobileCtx.close();
+
+  const noJsCtx = await browser.newContext({ ...VIEWS.desktop, javaScriptEnabled: false, serviceWorkers: "block" });
+  const noJsPage = await noJsCtx.newPage();
+  await noJsPage.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  await noJsPage.goto(NEW + firstGrammarPath, { waitUntil: "load" });
+  const fallbackState = await noJsPage.evaluate(() => ({
+    questions: document.querySelectorAll("li[data-gcheck-question]").length,
+    choicesVisible: [...document.querySelectorAll("ul[data-gcheck-fallback-choices]")].every((list) => !list.hidden && list.children.length === 4),
+    answersVisible: [...document.querySelectorAll("details[data-gcheck-fallback-answer]")].every((details) => !details.hidden),
+    noInteractiveButtons: document.querySelectorAll("button[data-gcheck-choice]").length === 0,
+    noToolbar: !document.querySelector("[data-gcheck-tools]") || document.querySelector("[data-gcheck-tools]").hidden
+  }));
+  ok("JavaScript disabled: all static choices and expandable answers remain available", fallbackState.questions > 0 && fallbackState.choicesVisible && fallbackState.answersVisible && fallbackState.noInteractiveButtons && fallbackState.noToolbar, JSON.stringify(fallbackState));
+  await noJsPage.locator("details[data-gcheck-fallback-answer] summary").first().click();
+  ok("JavaScript-disabled answer disclosure opens natively", await noJsPage.locator("details[data-gcheck-fallback-answer]").first().evaluate((details) => details.open));
+  await noJsCtx.close();
+
+  const corruptCtx = await browser.newContext({ ...VIEWS.desktop, serviceWorkers: "block" });
+  const corruptPage = await corruptCtx.newPage();
+  await corruptPage.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  await corruptPage.route(/\/learn-arabic\/grammar\/adjective-agreement\/$/, async (route) => {
+    const response = await route.fetch();
+    const html = await response.text();
+    const corrupted = html.replace(/data-answer-index="\d+"/, 'data-answer-index="99"');
+    await route.fulfill({ response, body: corrupted });
+  });
+  await corruptPage.goto(NEW + "/learn-arabic/grammar/adjective-agreement/", { waitUntil: "load" });
+  const corruptState = await corruptPage.evaluate(() => {
+    const questions = [...document.querySelectorAll("li[data-gcheck-question]")];
+    const first = questions[0], second = questions[1];
+    return {
+      invalidQuestionRemainsStatic: !!first && !first.querySelector("[data-gcheck-options]") &&
+        !first.querySelector("[data-gcheck-fallback-choices]").hidden && !first.querySelector("[data-gcheck-fallback-answer]").hidden,
+      followingQuestionEnhanced: !!second && !!second.querySelector("[data-gcheck-options]") && second.querySelector("[data-gcheck-fallback-choices]").hidden
+    };
+  });
+  ok("malformed answer metadata leaves that question static without blocking valid questions", corruptState.invalidQuestionRemainsStatic && corruptState.followingQuestionEnhanced, JSON.stringify(corruptState));
+  await corruptCtx.close();
+}
 await browser.close(); s1.close(); s2.close();
 const out = path.join(ROOT, "tests/lesson-urls/last-results.json"); fs.writeFileSync(out, JSON.stringify({ failed, total: results.length, results }, null, 1));
 console.log(`\nRESULT: ${results.length - failed}/${results.length} passed, ${failed} failed  (details: tests/lesson-urls/last-results.json)`);

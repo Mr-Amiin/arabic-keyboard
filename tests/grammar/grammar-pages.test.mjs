@@ -78,7 +78,7 @@ test("a grammar page is a static document: no Learn application script, audio ba
   for (const l of drafts) {
     const html = pageOf(l);
     assert.ok(!/assets\/js\/learn\//.test(html), l.slug + ": no Learn script (the app would replace the lesson with the dashboard)");
-    assert.deepEqual(scripts(html), reference, l.slug + ": exactly the site-wide scripts, in the same order");
+    assert.deepEqual(scripts(html), [...reference, "assets/js/grammar-check.js"], l.slug + ": site-wide scripts unchanged, followed by exactly one grammar controller");
     for (const id of ["lxSpeech", "lxTypePanel", "lx-kbhost", "data-keyboard-src", "urls.js", "grammar.js"]) assert.ok(!html.includes(id), `${l.slug}: ${id}`);
     assert.ok(!/<script/.test(articleOf(html)), l.slug + ": the lesson body contains no script");
     assert.ok(html.includes('id="learnApp"') && html.includes('<div class="lx lx-after"'));
@@ -114,19 +114,40 @@ test("every page contains the whole lesson: explanations, vowelled examples, pla
   }
 });
 
-test("the mini-check has a usable static fallback: every question can be answered without JavaScript", () => {
+test("the mini-check retains static choices and native answer disclosures without JavaScript", () => {
   for (const l of drafts) {
     const html = pageOf(l), article = articleOf(html);
-    assert.equal([...article.matchAll(/<details>/g)].length, l.check.length, l.slug + ": one reveal per question");
-    assert.equal([...article.matchAll(/<summary>Show the answer<\/summary>/g)].length, l.check.length);
-    // each reveal shows the keyed choice and the explanation
-    const reveals = [...article.matchAll(/<details><summary>Show the answer<\/summary><p><b>([^]*?)<\/b> — ([^]*?)<\/p><\/details>/g)];
-    assert.equal(reveals.length, l.check.length);
-    reveals.forEach((m, k) => { const q = l.check[k]; assert.equal(decode(m[1].replace(/<[^>]+>/g, "")), q.choices[q.answerIndex]); assert.equal(decode(m[2].replace(/<[^>]+>/g, "")), q.explain); });
-    assert.ok(has(bodyText(html), "These questions are not scored and nothing you choose is saved."));
+
+    const choices = [...article.matchAll(/<ul\b[^>]*data-gcheck-fallback-choices[^>]*>([^]*?)<\/ul>/g)];
+    assert.equal(choices.length, l.check.length, l.slug + ": one static choices list per question");
+
+    choices.forEach((m, k) => {
+      const q = l.check[k];
+      assert.doesNotMatch(m[0], /\shidden(?:\s|>)/, l.slug + ": static choices are available without JavaScript");
+      const options = [...m[1].matchAll(/<li>([^]*?)<\/li>/g)];
+      assert.equal(options.length, 4, l.slug + ": exactly four static choices");
+      options.forEach((option, j) => {
+        assert.equal(decode(option[1].replace(/<[^>]+>/g, "")), q.choices[j], l.slug + ": static choice " + j);
+      });
+    });
+
+    assert.equal([...article.matchAll(/<summary>Show the answer<\/summary>/g)].length, l.check.length,
+      l.slug + ": one native answer disclosure per question");
+
+    const reveals = [...article.matchAll(/<details\b[^>]*data-gcheck-fallback-answer[^>]*>\s*<summary>Show the answer<\/summary>\s*<p><b>([^]*?)<\/b> — ([^]*?)<\/p>\s*<\/details>/g)];
+    assert.equal(reveals.length, l.check.length, l.slug + ": one complete fallback answer per question");
+
+    reveals.forEach((m, k) => {
+      const q = l.check[k];
+      assert.doesNotMatch(m[0], /\shidden(?:\s|>)/, l.slug + ": answer disclosure is available without JavaScript");
+      assert.equal(decode(m[1].replace(/<[^>]+>/g, "")), q.choices[q.answerIndex]);
+      assert.equal(decode(m[2].replace(/<[^>]+>/g, "")), q.explain);
+    });
+
+    assert.ok(has(bodyText(html), "Choose an answer for immediate feedback when interactive checks are available, or open “Show the answer” to review it."));
+    assert.ok(has(bodyText(html), "Any interactive score stays in memory on this page and is not saved."));
   }
 });
-
 test("Arabic keeps its own direction: inline runs are wrapped as RTL, example text is RTL, and no Arabic is left bare", () => {
   for (const l of drafts) {
     const html = pageOf(l), body = articleOf(html);
