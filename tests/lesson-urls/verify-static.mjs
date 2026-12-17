@@ -43,10 +43,12 @@ for (const e of U.entries) {
   if (main < wordsMin) { wordsMin = main; wordsMinUrl = e.url; }
   const bodyKey = /<div id="learnApp"[\s\S]*?<div class="lx lx-after"/.exec(h)[0]; if (bodies.has(bodyKey)) bad("duplicate body " + e.url); bodies.set(bodyKey, e.url);
 }
-// the dashboard links to every ORIGINAL lesson, crawlable without JS (the grammar lessons get their own dashboard section in a later phase)
+// the crawlable dashboard index links to every lesson page, including the public grammar catalogue
 const dash = fs.readFileSync(path.join(ROOT, "learn-arabic/index.html"), "utf8");
 const lessons = U.entries.filter((e) => e.category !== "grammar"), grammar = U.entries.filter((e) => e.category === "grammar");
-for (const e of lessons) if (!dash.includes(`href="${e.path}"`)) bad("dashboard static index lacks " + e.url);
+for (const e of U.entries) if (!dash.includes(`href="${e.path}"`)) bad("dashboard static index lacks " + e.url);
+if (!dash.includes("All 70 lesson pages across 6 categories")) bad("dashboard total/category count is not 70 across six categories");
+if (!dash.includes("Grammar lessons (8)")) bad("dashboard Grammar lessons group is missing");
 // sitemap: every lesson URL exactly once, 86 URLs in all
 const sm = fs.readFileSync(path.join(ROOT, "sitemap.xml"), "utf8");
 const locs = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);

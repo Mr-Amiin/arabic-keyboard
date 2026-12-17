@@ -339,7 +339,7 @@ test("the review folder stays public: _config.yml does not exclude it", () => {
 
 /* ============================== boundaries ============================== */
 
-test("the grammar catalogue is the drafts file (single source); the lesson pages exist and are in the sitemap; the dashboard and service worker are untouched", () => {
+test("the grammar catalogue remains the single source; all lessons are in the sitemap and dashboard; the service worker is untouched", () => {
   assert.deepEqual(G.RAW, lessons, "the catalogue IS the drafts file's lessons");
   assert.deepEqual(G.ERRORS, []);
   assert.equal(G.LESSONS.length, 8);
@@ -347,7 +347,10 @@ test("the grammar catalogue is the drafts file (single source); the lesson pages
   assert.equal(U.entries.length, 70); assert.equal(U.entries.filter((e) => e.category === "grammar").length, 8);
   assert.deepEqual(fs.readdirSync(path.join(ROOT, "learn-arabic/grammar")).sort(), lessons.map((l) => l.slug).sort(), "exactly the eight lesson pages");
   const sitemap = read("sitemap.xml"); assert.equal((sitemap.match(/<loc>/g) || []).length, 86); assert.equal((sitemap.match(/\/learn-arabic\/grammar\//g) || []).length, 8);
-  assert.doesNotMatch(read("learn-arabic/index.html"), /Grammar lessons|learn-arabic\/grammar|href="grammar\//, "the dashboard Grammar section belongs to a later phase");
+  const dashboard = read("learn-arabic/index.html");
+  assert.match(dashboard, /All 70 lesson pages across 6 categories/);
+  assert.match(dashboard, /Grammar lessons \(8\)/);
+  for (const lesson of lessons) assert.ok(dashboard.includes('href="grammar/' + lesson.slug + '/"'), lesson.slug);
   assert.doesNotMatch(read("sw.js"), /grammar/i);
 });
 test("the page generator reports the 62 lesson pages and the 8 grammar lesson pages up to date", () => {
@@ -359,8 +362,8 @@ test("the page generator reports the 62 lesson pages and the 8 grammar lesson pa
 const git = (...args) => spawnSync("git", args, { cwd: ROOT, encoding: "utf8" });
 const inGit = fs.existsSync(path.join(ROOT, ".git")) && git("rev-parse", "--is-inside-work-tree").stdout.trim() === "true";
 
-test("the existing Arabic course review package, the 62 lesson pages, the dashboard and the other protected files are untouched in this phase", { skip: inGit ? false : "not a git work tree" }, () => {
-  const paths = ["docs/arabic-course-review", "assets/js/learn/urls.js", "assets/js/learn/app.js", "assets/js/learn/progress.js", "assets/js/learn/journey.js", "assets/js/learn/review.js", "assets/js/learn/exercises.js", "assets/js/learn/stories.js", "assets/js/learn/sentences.js", "learn-arabic/index.html", "learn-arabic/letters", "learn-arabic/harakat", "learn-arabic/vocabulary", "learn-arabic/conversations", "learn-arabic/reading", "sw.js", "robots.txt", "_config.yml", "scripts/indexnow-submit.py"];
+test("the existing Arabic course review package, 62 original lesson pages and protected learner systems remain untouched", { skip: inGit ? false : "not a git work tree" }, () => {
+  const paths = ["docs/arabic-course-review", "assets/js/learn/urls.js", "assets/js/learn/progress.js", "assets/js/learn/journey.js", "assets/js/learn/review.js", "assets/js/learn/exercises.js", "assets/js/learn/stories.js", "assets/js/learn/sentences.js", "learn-arabic/letters", "learn-arabic/harakat", "learn-arabic/vocabulary", "learn-arabic/conversations", "learn-arabic/reading", "sw.js", "robots.txt", "_config.yml", "scripts/indexnow-submit.py"];
   assert.equal(git("diff", "--quiet", "HEAD", "--", ...paths).status, 0, "tracked files unchanged");
   assert.equal(git("ls-files", "--others", "--exclude-standard", "--", ...paths).stdout.trim(), "", "no new untracked files in those paths");
 });

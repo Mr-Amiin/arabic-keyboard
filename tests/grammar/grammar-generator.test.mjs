@@ -107,27 +107,38 @@ for (const eol of EOLS) {
     } finally { cleanup(dir); }
   });
 
-  test(`[${eol}] the dashboard directory is unchanged: no grammar link or section yet`, () => {
+  test(`[${eol}] dashboard browse index includes all eight grammar lessons and generated journey data`, () => {
     const dir = sandbox({ eol });
     try {
       const dash = bytesOf(dir, "learn-arabic/index.html").toString("utf8");
-      assert.match(dash, /All 62 lesson pages: letters, harakat, vocabulary, conversations and reading</);
-      assert.doesNotMatch(dash, /Grammar lessons|learn-arabic\/grammar|href="grammar\//);
+      assert.match(dash, /All 70 lesson pages across 6 categories/);
+      assert.match(dash, /Grammar lessons \(8\)/);
+      for (const l of bundle.lessons) assert.ok(dash.includes(`href="grammar/${l.slug}/"`), l.slug + ": static grammar link");
+      const json = /<script type="application\/json" id="learnGrammarLinks">([^<]*)<\/script>/.exec(dash);
+      assert.ok(json, "generated presentation-only grammar links are available to the Journey view");
+      assert.deepEqual(JSON.parse(json[1]), bundle.lessons.map((l) => ({ title: l.title, summary: l.summary, url: `/learn-arabic/grammar/${l.slug}/` })));
       assert.equal(run(dir, "--check").status, 0);
     } finally { cleanup(dir); }
   });
 
-  test(`[${eol}] empty catalogue: no grammar page is created and nothing else changes`, () => {
+  test(`[${eol}] empty catalogue: removes only the stale grammar dashboard group and creates no grammar page`, () => {
     const dir = sandbox({ lessons: [], eol });
     try {
       const before = snapshot(dir);
       assert.equal([...before.keys()].filter(isOriginalPage).length, 62);
-      assert.equal(run(dir, "--check").status, 0);
+      const check = run(dir, "--check");
+      assert.equal(check.status, 1);
+      assert.deepEqual(stale(check), ["learn-arabic/index.html"]);
       const r = run(dir);
       assert.equal(r.status, 0, r.stderr);
       assert.equal(r.stdout.trim(), "wrote 62 lesson pages, the dashboard lesson index");
-      assertIdentical(before, snapshot(dir), "generate");
-      assert.deepEqual([...snapshot(dir).keys()], [...before.keys()]);
+      const after = snapshot(dir);
+      assert.deepEqual([...after.keys()], [...before.keys()]);
+      assertIdentical(before, after, "all non-dashboard files", ["learn-arabic/index.html"]);
+      const dash = after.get("learn-arabic/index.html").toString("utf8");
+      assert.match(dash, /All 62 lesson pages across 5 categories/);
+      assert.doesNotMatch(dash, /Grammar lessons \(/);
+      assert.deepEqual(JSON.parse(/<script type="application\/json" id="learnGrammarLinks">([^<]*)<\/script>/.exec(dash)[1]), []);
       assert.equal(fs.existsSync(path.join(dir, "learn-arabic/grammar")), false);
       assert.equal(run(dir, "--check").stdout.trim(), "up to date: 62 lesson pages + dashboard index");
     } finally { cleanup(dir); }
@@ -140,12 +151,15 @@ for (const eol of EOLS) {
       const before = snapshot(dir);
       let r = run(dir, "--check");
       assert.equal(r.status, 1);
-      assert.deepEqual(stale(r), ["learn-arabic/grammar/fixture-one/index.html", "learn-arabic/grammar/fixture-two/index.html"], "exactly the two new pages are out of date");
+      assert.deepEqual(stale(r), ["learn-arabic/grammar/fixture-one/index.html", "learn-arabic/grammar/fixture-two/index.html", "learn-arabic/index.html"], "two new pages and the generated dashboard directory are out of date");
       r = run(dir);
       assert.equal(r.status, 0, r.stderr);
       assert.equal(r.stdout.trim(), "wrote 62 lesson pages, 2 grammar lesson pages, the dashboard lesson index");
       const after = snapshot(dir);
-      assertIdentical(before, after, "existing file");
+      assertIdentical(before, after, "existing file", ["learn-arabic/index.html"]);
+      assert.notEqual(Buffer.compare(before.get("learn-arabic/index.html"), after.get("learn-arabic/index.html")), 0, "dashboard index updates to the two-lesson grammar catalogue");
+      assert.match(after.get("learn-arabic/index.html").toString("utf8"), /All 64 lesson pages across 6 categories/);
+      assert.match(after.get("learn-arabic/index.html").toString("utf8"), /Grammar lessons \(2\)/);
       assert.deepEqual([...after.keys()].filter((f) => !before.has(f)), ["learn-arabic/grammar/fixture-one/index.html", "learn-arabic/grammar/fixture-two/index.html"]);
       const html = after.get("learn-arabic/grammar/fixture-two/index.html").toString("utf8");
       assert.ok(!html.includes("\r"), "a newly generated page is always written with LF");
@@ -168,7 +182,7 @@ for (const eol of EOLS) {
       assert.equal(run(dir).status, 0);
       assert.ok(bytesOf(dir, "learn-arabic/grammar/fixture-two/index.html").toString("utf8").includes("an EDITED translation"));
       assert.equal(Buffer.compare(bytesOf(dir, "learn-arabic/grammar/fixture-one/index.html"), after.get("learn-arabic/grammar/fixture-one/index.html")), 0, "the other lesson's page is unchanged");
-      assertIdentical(before, snapshot(dir), "original file");
+      assertIdentical(before, snapshot(dir), "original file", ["learn-arabic/index.html"]);
     } finally { cleanup(dir); }
   });
 

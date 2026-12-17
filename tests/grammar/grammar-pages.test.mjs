@@ -182,9 +182,17 @@ test("the sitemap holds 86 URLs: the original 78 unchanged plus each grammar les
   assert.equal(crypto.createHash("sha256").update(without).digest("hex"), "c6ffa596980fccb11e1674485d32d252139123151ec9b50cfcae164d2fe2aad9", "the original 78 entries are byte-identical");
 });
 
-test("the dashboard and the 62 existing pages mention no grammar page", () => {
+test("the dashboard and Journey view expose all eight grammar lessons without changing the existing course pages", () => {
   const dash = read("learn-arabic/index.html");
-  assert.doesNotMatch(dash, /Grammar lessons|learn-arabic\/grammar|href="grammar\//, "the dashboard Grammar section belongs to a later phase");
+  assert.match(dash, /All 70 lesson pages across 6 categories/);
+  assert.match(dash, /Grammar lessons \(8\)/);
+  for (const l of drafts) assert.ok(dash.includes(`href="grammar/${l.slug}/"`), l.slug + ": dashboard browse link");
+  const json = /<script type="application\/json" id="learnGrammarLinks">([^<]*)<\/script>/.exec(dash);
+  assert.ok(json, "Journey view link data is generated from the catalogue");
+  assert.deepEqual(JSON.parse(json[1]), drafts.map((l) => ({ title: l.title, summary: l.summary, url: `/learn-arabic/grammar/${l.slug}/` })));
+  const app = read("assets/js/learn/app.js");
+  assert.match(app, /id="lxGrammarLibrary"/);
+  assert.match(app, /do not affect your course progress or daily review/);
   for (const e of U.entries.filter((x) => x.category !== "grammar")) assert.doesNotMatch(read(`learn-arabic/${e.path}index.html`), /learn-arabic\/grammar|gram-[a-z]+/, e.path);
   assert.doesNotMatch(read("robots.txt"), /grammar/i, "robots.txt does not block the grammar lessons");
 });

@@ -4,6 +4,18 @@
   const D = window.LearnData, E = window.LearnEngine, A = window.LearnAudio, V = window.LearnVocab, S = window.LearnSRS, R = window.LearnReview, C = window.LearnConversations, RD = window.LearnReading, J = window.LearnJourney;
   const root = document.getElementById("learnApp");
   if (!root || !D || !E || !V || !S || !R || !C || !RD || !J) return;
+  const grammarLinks = (function () {
+    const node = document.getElementById("learnGrammarLinks");
+    if (!node) return [];
+    try {
+      const items = JSON.parse(node.textContent || "[]");
+      if (!Array.isArray(items)) return [];
+      return items.filter(function (item) {
+        return item && typeof item.title === "string" && typeof item.summary === "string" &&
+          typeof item.url === "string" && /^\/learn-arabic\/grammar\/[a-z0-9-]+\/$/.test(item.url);
+      });
+    } catch (e) { return []; }
+  })();
   const dock = window.LearnTypingDock || null;
   const EXT = window.LearnExt || null, XP = window.LearnExercises || null;   // Phase 4 (Stories and Sentence Workshop). Optional: every use below is guarded, so without them nothing changes.
   let ls = null; try { ls = window.localStorage; } catch (e) { ls = null; }
@@ -263,7 +275,10 @@
         return '<li class="lx-step is-' + t.status + '"><a href="' + jump(t.href) + '">' + esc(t.title) + '</a><span class="lx-small"> ' + STATUS_TEXT[t.status] + esc(prog + best) + "</span></li>";
       }).join("") + "</ul></section>";
     }).join("");
-    set('<nav class="lx-back"><a href="' + href("") + '">← Dashboard</a></nav><h2 class="lx-h" tabindex="-1" data-focus>Learning path</h2><p>The path runs Alphabet → Harakat → Reading → Starter vocabulary → Everyday vocabulary → Sentences → Conversations → Reading comprehension. A step is marked complete only when you have really passed it: a quiz score, or most of its words answered correctly. Nothing is locked, so you may open any step at any time, but the current step is the best place to continue.</p><div class="lx-panel"><h3>' + (jn.next ? "Your next step" : "Journey complete") + "</h3><p>" + (jn.next ? "<b>" + esc(stageTitle(jn.next.stage)) + "</b>: " + esc(jn.next.title) + "." : "Every step is complete. Keep reviewing to remember it.") + "</p>" + (jn.next ? '<a class="lx-btn" href="' + jump(jn.next.href) + '">Go to this step →</a>' : '<a class="lx-btn" href="' + href("review") + '">Daily review →</a>') + '<p class="lx-small">' + jn.done + " of " + jn.total + " steps complete (" + jn.percent + '%).</p><div class="lx-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + jn.total + '" aria-valuenow="' + jn.done + '" aria-label="Journey steps completed"><i style="width:' + jn.percent + '%"></i></div></div>' + stages);
+    const grammarLibrary = grammarLinks.length
+      ? '<section class="lx-panel" id="lxGrammarLibrary" aria-labelledby="lxGrammarLibraryTitle"><h3 id="lxGrammarLibraryTitle">Grammar lessons</h3><p>Explore eight standalone lessons covering essential Arabic grammar. These resources are separate from the progress-tracked learning path and do not affect your course progress or daily review.</p><div class="lx-cards">' + grammarLinks.map(function (item) { return '<a class="lx-card" href="' + esc(item.url) + '"><h3>' + esc(item.title) + '</h3><p>' + esc(item.summary) + '</p></a>'; }).join("") + '</div></section>'
+      : "";
+    set('<nav class="lx-back"><a href="' + href("") + '">← Dashboard</a></nav><h2 class="lx-h" tabindex="-1" data-focus>Learning path</h2><p>The path runs Alphabet → Harakat → Reading → Starter vocabulary → Everyday vocabulary → Sentences → Conversations → Reading comprehension. A step is marked complete only when you have really passed it: a quiz score, or most of its words answered correctly. Nothing is locked, so you may open any step at any time, but the current step is the best place to continue.</p><div class="lx-panel"><h3>' + (jn.next ? "Your next step" : "Journey complete") + "</h3><p>" + (jn.next ? "<b>" + esc(stageTitle(jn.next.stage)) + "</b>: " + esc(jn.next.title) + "." : "Every step is complete. Keep reviewing to remember it.") + "</p>" + (jn.next ? '<a class="lx-btn" href="' + jump(jn.next.href) + '">Go to this step →</a>' : '<a class="lx-btn" href="' + href("review") + '">Daily review →</a>') + '<p class="lx-small">' + jn.done + " of " + jn.total + " steps complete (" + jn.percent + '%).</p><div class="lx-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + jn.total + '" aria-valuenow="' + jn.done + '" aria-label="Journey steps completed"><i style="width:' + jn.percent + '%"></i></div></div>' + stages + grammarLibrary);
   }
 
   const unitBadge = function (rec) { return rec && rec.complete ? '<span class="lx-tick-i">✓ Passed · best ' + rec.best + "%</span>" : rec && rec.tries ? '<span class="lx-small">Best so far ' + rec.best + "%, not yet passed</span>" : '<span class="lx-small">Not started</span>'; };

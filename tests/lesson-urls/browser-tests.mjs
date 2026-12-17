@@ -1,5 +1,5 @@
 // Real-Chromium tests. Serves the NEW tree on :8100 and the untouched BASELINE tree on :8101 (for before/after geometry).
-// usage: BASELINE=/path/to/baseline node tests/lesson-urls/browser-tests.mjs [A|B|C|D ...]
+// usage: BASELINE=/path/to/baseline node tests/lesson-urls/browser-tests.mjs [A|B|C|D|E|F ...]
 import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module"; import { fileURLToPath } from "node:url";
 import { serve } from "./static-server.mjs";
 const require = createRequire(import.meta.url);
@@ -445,6 +445,91 @@ if (suites.has("E")) {
   ok("malformed answer metadata leaves that question static without blocking valid questions", corruptState.invalidQuestionRemainsStatic && corruptState.followingQuestionEnhanced, JSON.stringify(corruptState));
   await corruptCtx.close();
 }
+
+/* ======================= F. grammar dashboard / Journey discoverability ======================= */
+if (suites.has("F")) {
+  log("F. Grammar discoverability in the static dashboard and #/journey view");
+  const grammarEntries = U.entries.filter((entry) => entry.category === "grammar");
+  ok("eight grammar URLs are available to the dashboard", grammarEntries.length === 8, String(grammarEntries.length));
+
+  const dash = await open(NEW, "/learn-arabic/", "desktop");
+  const staticState = await dash.page.evaluate(() => {
+    const section = document.querySelector(".lx-lesson-index");
+    const heading = section && [...section.querySelectorAll("h3")].find((node) => /^Grammar lessons\s*\(8\)$/.test(node.textContent.trim()));
+    const links = heading && heading.nextElementSibling ? [...heading.nextElementSibling.querySelectorAll("a")].map((a) => new URL(a.href).pathname) : [];
+    let data = [];
+    try { data = JSON.parse(document.getElementById("learnGrammarLinks")?.textContent || "[]"); } catch {}
+    return {
+      summary: section?.querySelector("details > summary")?.textContent || "",
+      heading: heading?.textContent || "",
+      links,
+      dataCount: Array.isArray(data) ? data.length : -1,
+      dataUrls: Array.isArray(data) ? data.map((item) => item.url) : []
+    };
+  });
+  const expectedPaths = grammarEntries.map((entry) => entry.url).sort();
+  ok("crawlable Browse all lessons directory lists 70 pages and all eight grammar links",
+    /All 70 lesson pages across 6 categories/.test(staticState.summary) && staticState.links.length === 8 &&
+    JSON.stringify(staticState.links.slice().sort()) === JSON.stringify(expectedPaths), JSON.stringify(staticState));
+  ok("Journey link data is generated with all eight catalogue URLs",
+    staticState.dataCount === 8 && JSON.stringify(staticState.dataUrls.slice().sort()) === JSON.stringify(expectedPaths), JSON.stringify(staticState));
+  await dash.ctx.close();
+
+  const oldJourney = await open(OLD, "/learn-arabic/#/journey", "desktop");
+  const newJourney = await open(NEW, "/learn-arabic/#/journey", "desktop");
+  const readJourney = (page) => page.evaluate(() => {
+    const progress = document.querySelector('#learnApp [role="progressbar"][aria-label="Journey steps completed"]');
+    const section = document.getElementById("lxGrammarLibrary");
+    return {
+      stageCount: document.querySelectorAll("#learnApp .lx-stage").length,
+      stageTitles: [...document.querySelectorAll("#learnApp .lx-stage h3")].map((node) => node.textContent.replace(/\s+/g, " ").trim()),
+      progressMax: progress?.getAttribute("aria-valuemax") || "",
+      progressNow: progress?.getAttribute("aria-valuenow") || "",
+      heading: section?.querySelector("h3")?.textContent || "",
+      description: section?.querySelector("p")?.textContent || "",
+      links: section ? [...section.querySelectorAll("a.lx-card")].map((a) => ({ title: a.querySelector("h3")?.textContent.trim(), url: new URL(a.href).pathname })) : [],
+      labelled: !!section && section.getAttribute("aria-labelledby") === section.querySelector("h3")?.id,
+      overflow: document.documentElement.scrollWidth > innerWidth + 1
+    };
+  });
+  const oldState = await readJourney(oldJourney.page);
+  const newState = await readJourney(newJourney.page);
+  ok("#/journey displays the Grammar lessons library with all eight direct lesson links",
+    newJourney.status === 200 && newState.heading === "Grammar lessons" && newState.links.length === 8 &&
+    JSON.stringify(newState.links.map((item) => item.url).sort()) === JSON.stringify(expectedPaths) && newState.labelled,
+    JSON.stringify(newState));
+  ok("Grammar is browse-only: the original eight journey stages and progress totals are unchanged",
+    newState.stageCount === oldState.stageCount && newState.stageCount === 8 &&
+    JSON.stringify(newState.stageTitles) === JSON.stringify(oldState.stageTitles) &&
+    newState.progressMax === oldState.progressMax && newState.progressNow === oldState.progressNow,
+    JSON.stringify({ before: oldState, after: newState }));
+  ok("Journey description explains grammar lessons do not affect course progress or daily review",
+    /do not affect your course progress or daily review/i.test(newState.description), newState.description);
+  ok("Journey page has no horizontal overflow", !newState.overflow, JSON.stringify(newState));
+
+  let clickStatus = 0;
+  try {
+    const [response] = await Promise.all([
+      newJourney.page.waitForNavigation({ waitUntil: "load" }),
+      newJourney.page.locator("#lxGrammarLibrary a.lx-card").first().click()
+    ]);
+    clickStatus = response ? response.status() : 0;
+  } catch (error) { clickStatus = -1; }
+  ok("clicking a Grammar lesson from #/journey opens its published page", clickStatus === 200 && /\/learn-arabic\/grammar\//.test(newJourney.page.url()), String(clickStatus) + " " + newJourney.page.url());
+  await oldJourney.ctx.close(); await newJourney.ctx.close();
+
+  const mobile = await open(NEW, "/learn-arabic/#/journey", "mobile");
+  const mobileState = await mobile.page.evaluate(() => ({
+    width: innerWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    links: document.querySelectorAll("#lxGrammarLibrary a.lx-card").length,
+    visible: !!document.getElementById("lxGrammarLibrary") && getComputedStyle(document.getElementById("lxGrammarLibrary")).display !== "none"
+  }));
+  ok("mobile #/journey shows all Grammar links without horizontal overflow",
+    mobileState.links === 8 && mobileState.visible && mobileState.scrollWidth <= mobileState.width + 1, JSON.stringify(mobileState));
+  await mobile.ctx.close();
+}
+
 await browser.close(); s1.close(); s2.close();
 const out = path.join(ROOT, "tests/lesson-urls/last-results.json"); fs.writeFileSync(out, JSON.stringify({ failed, total: results.length, results }, null, 1));
 console.log(`\nRESULT: ${results.length - failed}/${results.length} passed, ${failed} failed  (details: tests/lesson-urls/last-results.json)`);
