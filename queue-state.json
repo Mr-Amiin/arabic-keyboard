@@ -1,10 +1,10 @@
 {
   "accepted_url_count": 63,
   "last_scanned_pages_run": {
-    "created_at": "2026-11-27T08:44:38Z",
-    "id": 45968032515,
-    "run_number": 51,
-    "sha": "71cfd1172243c1a94936c36f192356f88d2ce303"
+    "created_at": "2026-12-17T13:05:42Z",
+    "id": 50059691622,
+    "run_number": 52,
+    "sha": "2bba2e0f5ff10e22c1c1810f80e0d21daaeb0dbc"
   },
   "last_submission": {
     "accepted_at": "2026-11-26T03:47:47.568071+00:00",
@@ -18,8 +18,8 @@
     "http_status": 202,
     "url_count": 63
   },
-  "next_batch_number": 2,
-  "pending_url_count": 0,
+  "next_batch_number": 3,
+  "pending_url_count": 8,
   "schema_version": 1,
-  "updated_at": "2026-11-27T08:45:31.926372+00:00"
+  "updated_at": "2026-12-17T13:07:12.246759+00:00"
 }
