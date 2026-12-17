@@ -1,12 +1,16 @@
 /* Learn Arabic — grammar lesson catalogue and validation (content + pure functions, no DOM, no browser APIs).
 
-   P5-1 FOUNDATION ONLY. The catalogue below is deliberately EMPTY: no grammar lesson content exists yet, and none may be added
-   before it has been written and reviewed by a qualified Arabic teacher. This module carries NO review/approval/publication
-   field on purpose — a record that tries to carry one is rejected as an unknown field — so nothing here can be read as a claim
-   that a lesson has been teacher-approved.
+   SINGLE SOURCE OF TRUTH. This module holds NO lesson data. In Node (the page generator, the review-package builder and the tests) the
+   catalogue is read from the canonical drafts file docs/arabic-grammar-review/grammar-drafts.json, which is also the file the teacher
+   review package is built from, so the live pages and the review package can never disagree. In a browser this module is not given
+   that file and its catalogue is empty (no page loads it today).
+
+   The lessons are DRAFTS. No qualified Arabic teacher has reviewed them. This module carries NO review/approval/publication field on
+   purpose — a record that tries to carry one is rejected as an unknown field — so nothing here can be read as a claim that a lesson has
+   been teacher-approved.
 
    The catalogue feeds the single lesson URL registry (urls.js -> /learn-arabic/grammar/{slug}/) and, through it, the static page
-   generator (scripts/build-learn-pages.mjs). It is not connected to progress, the journey or spaced repetition yet.
+   generator (scripts/build-learn-pages.mjs). It is not connected to progress, the journey or spaced repetition.
 
    LESSON RECORD (all fields are strict: missing required fields and unknown fields are both errors)
      id            "gram-" + lower-case ASCII words joined by hyphens, at most 32 characters (fits the progress unit-id limit)
@@ -21,13 +25,20 @@
      prerequisites optional [ grammar lesson ID ]              must exist in the catalogue; no self-reference, no cycles
    Array order is the lesson order (as in the other catalogues). */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./vocab-data.js"));
-  else root.LearnGrammar = factory(root.LearnVocab);
-})(typeof self !== "undefined" ? self : this, function (V) {
+  if (typeof module === "object" && module.exports) {
+    // Node only. A browser never takes this branch, so no file access is ever attempted there.
+    const fs = require("fs"), path = require("path");
+    const file = path.join(__dirname, "..", "..", "..", "docs", "arabic-grammar-review", "grammar-drafts.json");
+    let drafts;
+    try { drafts = JSON.parse(fs.readFileSync(file, "utf8")); }
+    catch (err) { throw new Error("Cannot load the grammar drafts (" + file + "): " + err.message); }
+    module.exports = factory(require("./vocab-data.js"), drafts);
+  } else root.LearnGrammar = factory(root.LearnVocab);
+})(typeof self !== "undefined" ? self : this, function (V, drafts) {
   "use strict";
 
-  /* ---------- catalogue (empty until real, teacher-reviewed lessons are authored) ---------- */
-  const RAW = [];
+  /* ---------- catalogue: whatever the drafts file's "lessons" holds (validated below; empty when no drafts are supplied) ---------- */
+  const RAW = drafts ? drafts.lessons : [];
 
   /* ---------- schema ---------- */
   const ID_RE = /^gram-[a-z0-9]+(?:-[a-z0-9]+)*$/, MAX_ID = 32;

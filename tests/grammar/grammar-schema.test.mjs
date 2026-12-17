@@ -1,15 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { G, V, lesson, vocabIds, deepFreeze } from "./fixtures.mjs";
+import fs from "node:fs";
+import path from "node:path";
+import { ROOT, G, V, lesson, vocabIds, deepFreeze } from "./fixtures.mjs";
 
 const errs = (rec) => G.validateLesson(rec).errors;
 const has = (list, text) => list.some((e) => e.includes(text));
 
-test("the shipped catalogue is empty and valid", () => {
-  assert.deepEqual(G.RAW, []);
-  assert.deepEqual(G.LESSONS, []);
+test("the shipped catalogue is valid: exactly the eight lessons of the drafts file, no schema errors", () => {
+  const drafts = JSON.parse(fs.readFileSync(path.join(ROOT, "docs/arabic-grammar-review/grammar-drafts.json"), "utf8"));
+  assert.equal(G.RAW.length, 8);
+  assert.deepEqual(G.RAW, drafts.lessons, "the catalogue IS the drafts file's lessons");
   assert.deepEqual(G.ERRORS, []);
+  assert.equal(G.LESSONS.length, 8);
   assert.deepEqual(G.validateCatalogue(G.RAW), { ok: true, errors: [] });
+  for (const rec of G.RAW) assert.deepEqual(G.validateLesson(rec), { ok: true, errors: [] }, rec.id);
 });
 
 test("an empty catalogue is accepted; a non-array catalogue is rejected", () => {

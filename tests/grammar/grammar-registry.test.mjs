@@ -23,20 +23,27 @@ test("the six categories are recognised and grammar is the sixth", () => {
   assert.deepEqual(U.CATEGORIES, ["letters", "harakat", "vocabulary", "conversations", "reading", "grammar"]);
 });
 
-test("an empty grammar catalogue contributes zero URLs; the existing five categories are unchanged", () => {
-  assert.equal(U.entries.length, 62);
-  assert.equal(U.entries.filter((e) => e.category === "grammar").length, 0);
+test("the five original categories are unchanged and grammar holds exactly the eight drafts", () => {
+  const original = U.entries.filter((e) => e.category !== "grammar");
+  assert.equal(original.length, 62);
   for (const [cat, n] of Object.entries(EXPECTED)) {
     const es = U.entries.filter((e) => e.category === cat);
     assert.equal(es.length, n, cat);
     for (const e of es) assert.match(e.url, new RegExp(`^/learn-arabic/${cat}/[a-z0-9]+(?:-[a-z0-9]+)*/$`));
   }
-  // the exact lesson URLs are the ones already published in the sitemap
+  // the exact original lesson URLs are the ones already published in the sitemap; the grammar lessons are listed after them
   const sitemap = fs.readFileSync(path.join(ROOT, "sitemap.xml"), "utf8");
-  const published = [...sitemap.matchAll(/<loc>https:\/\/www\.arabic-keyboard\.live(\/learn-arabic\/[^/<]+\/[^/<]+\/)<\/loc>/g)].map((m) => m[1]).sort();
-  assert.deepEqual(U.entries.map((e) => e.url).sort(), published);
-  // the same registry built with an explicitly empty grammar module is identical to the default one
-  assert.deepEqual(plain(loadUrls(grammarOf([])).entries.map((e) => e.url)), U.entries.map((e) => e.url));
+  const published = [...sitemap.matchAll(/<loc>https:\/\/www\.arabic-keyboard\.live(\/learn-arabic\/[^/<]+\/[^/<]+\/)<\/loc>/g)].map((m) => m[1]).filter((u) => !u.startsWith("/learn-arabic/grammar/")).sort();
+  assert.deepEqual(original.map((e) => e.url).sort(), published);
+  for (const e of U.entries.filter((x) => x.category === "grammar")) assert.equal(sitemap.split(`${e.url}</loc>`).length, 2, e.url);
+  // grammar: one entry per draft lesson, in the drafts file's order, under the approved pattern
+  const drafts = JSON.parse(fs.readFileSync(path.join(ROOT, "docs/arabic-grammar-review/grammar-drafts.json"), "utf8")).lessons;
+  const grammar = U.entries.filter((e) => e.category === "grammar");
+  assert.deepEqual(grammar.map((e) => e.key), drafts.map((l) => l.id));
+  assert.deepEqual(grammar.map((e) => e.url), drafts.map((l) => `/learn-arabic/grammar/${l.slug}/`));
+  assert.equal(U.entries.length, 70);
+  // an explicitly empty grammar module gives exactly the original 62 URLs
+  assert.deepEqual(plain(loadUrls(grammarOf([])).entries.map((e) => e.url)), original.map((e) => e.url));
 });
 
 test("grammar lessons get /learn-arabic/grammar/{slug}/ from validated catalogue data", () => {
@@ -48,7 +55,7 @@ test("grammar lessons get /learn-arabic/grammar/{slug}/ from validated catalogue
   assert.equal(R.pathFor("grammar/gram-fixture-two"), "/learn-arabic/grammar/fixture-two/");
   assert.equal(R.byUrl["/learn-arabic/grammar/fixture-one/"].key, "gram-fixture-one");
   // existing URLs are untouched by adding grammar
-  assert.deepEqual(plain(R.entries.filter((e) => e.category !== "grammar").map((e) => e.url)), U.entries.map((e) => e.url));
+  assert.deepEqual(plain(R.entries.filter((e) => e.category !== "grammar").map((e) => e.url)), U.entries.filter((e) => e.category !== "grammar").map((e) => e.url));
 });
 
 test("unknown grammar IDs and slugs do not resolve to a lesson page", () => {
@@ -57,7 +64,8 @@ test("unknown grammar IDs and slugs do not resolve to a lesson page", () => {
     assert.equal(R.pathFor(route), null, route);
   }
   assert.equal(R.byUrl["/learn-arabic/grammar/ghost/"], undefined);
-  for (const route of ["grammar/gram-ghost", "grammar/gram-fixture-one"]) assert.equal(U.pathFor(route), null, "not in the shipped (empty) registry: " + route);
+  for (const route of ["grammar/gram-ghost", "grammar/gram-fixture-one", "grammar/definite-article-sun-moon-letters", "grammar/gram-article/", "grammar/GRAM-ARTICLE"]) assert.equal(U.pathFor(route), null, "not a shipped lesson route: " + route);
+  assert.equal(U.pathFor("grammar/gram-article"), "/learn-arabic/grammar/definite-article-sun-moon-letters/");
 });
 
 test("a grammar slug equal to an existing lesson slug does not collide (different category)", () => {

@@ -4,7 +4,6 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const U = require(path.join(ROOT, "assets/js/learn/urls.js"));
 const SITE = "https://www.arabic-keyboard.live";
-const wantSitemap = process.argv.includes("--expect-sitemap");
 let fails = 0; const bad = (m) => { fails++; console.log("FAIL", m); };
 const exists = (url) => { const p = path.join(ROOT, url.split("#")[0].split("?")[0]); return fs.existsSync(p.endsWith("/") ? p + "index.html" : p) || fs.existsSync(p); };
 const titles = new Map(), descs = new Map(), bodies = new Map();
@@ -18,7 +17,13 @@ for (const e of U.entries) {
   if (!title) bad("no title " + e.url); else if (titles.has(title)) bad(`dup title ${e.url} = ${titles.get(title)}`); else titles.set(title, e.url);
   if (!desc || desc.length < 70 || desc.length > 160) bad(`description length ${desc && desc.length} ${e.url}`); else if (descs.has(desc)) bad("dup desc " + e.url); else descs.set(desc, e.url);
   if (canon !== SITE + e.url) bad(`canonical ${canon} != ${SITE + e.url}`);
+  // Every lesson page is a normal public page. The grammar pages are static and must not load the Learn application (it would replace the
+  // lesson with the dashboard).
   if (/noindex/i.test(h)) bad("noindex on " + e.url);
+  if (e.category === "grammar") {
+    if (/assets\/js\/learn\//.test(h)) bad("grammar page loads a Learn script " + e.url);
+    if (/\bDRAFT\b|UNREVIEWED|AWAITING [A-Z ]*TEACHER REVIEW/.test(h)) bad("internal review wording on " + e.url);
+  }
   const h1s = h.match(/<h1[\s>]/g) || []; if (h1s.length !== 1) bad(`h1 count ${h1s.length} ${e.url}`);
   if (!h.includes(`data-route="${e.route}"`)) bad("no data-route " + e.url);
   if (!h.includes('name="google-adsense-account" content="ca-pub-2057098005458261"')) bad("verification meta missing " + e.url);
@@ -38,14 +43,15 @@ for (const e of U.entries) {
   if (main < wordsMin) { wordsMin = main; wordsMinUrl = e.url; }
   const bodyKey = /<div id="learnApp"[\s\S]*?<div class="lx lx-after"/.exec(h)[0]; if (bodies.has(bodyKey)) bad("duplicate body " + e.url); bodies.set(bodyKey, e.url);
 }
-// dashboard links to every lesson, crawlable without JS
+// the dashboard links to every ORIGINAL lesson, crawlable without JS (the grammar lessons get their own dashboard section in a later phase)
 const dash = fs.readFileSync(path.join(ROOT, "learn-arabic/index.html"), "utf8");
-for (const e of U.entries) if (!dash.includes(`href="${e.path}"`)) bad("dashboard static index lacks " + e.url);
-// sitemap
+const lessons = U.entries.filter((e) => e.category !== "grammar"), grammar = U.entries.filter((e) => e.category === "grammar");
+for (const e of lessons) if (!dash.includes(`href="${e.path}"`)) bad("dashboard static index lacks " + e.url);
+// sitemap: every lesson URL exactly once, 86 URLs in all
 const sm = fs.readFileSync(path.join(ROOT, "sitemap.xml"), "utf8");
-const inSm = U.entries.filter((e) => sm.includes(`<loc>${SITE}${e.url}</loc>`)).length;
-if (wantSitemap && inSm !== U.entries.length) bad(`sitemap has ${inSm}/${U.entries.length} lesson URLs`);
-if (!wantSitemap && inSm) console.log("note: sitemap already contains", inSm, "lesson URLs");
+const locs = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+for (const e of U.entries) { const n = locs.filter((u) => u === SITE + e.url).length; if (n !== 1) bad(`sitemap lists ${e.url} ${n} times`); }
+if (locs.length !== 86 || new Set(locs).size !== 86) bad(`sitemap has ${locs.length} URLs, ${new Set(locs).size} unique; expected 86`);
 for (const old of ["/", "/about/", "/learn-arabic/", "/translation/"]) if (!sm.includes(`<loc>${SITE}${old}</loc>`)) bad("existing sitemap entry lost " + old);
-console.log(`pages checked: ${U.entries.length}; local links resolved: ${linkCount}; sitemap lesson URLs: ${inSm}; thinnest page: ${wordsMin} words of main text (${wordsMinUrl}); failures: ${fails}`);
+console.log(`pages checked: ${U.entries.length} (${lessons.length} lessons + ${grammar.length} grammar pages); local links resolved: ${linkCount}; sitemap URLs: ${locs.length}; thinnest page: ${wordsMin} words of main text (${wordsMinUrl}); failures: ${fails}`);
 process.exit(fails ? 1 : 0);
