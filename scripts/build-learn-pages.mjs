@@ -230,7 +230,7 @@ kinds.grammar = (e) => {
   const explanation = g.explanation.map((b) => `<h3 class="lx-h3">${rich(b.heading)}</h3>${paras(b.text)}`).join("");
   const exs = g.examples.map((x) => `<li class="lx-ex">${ar(x.ar, "lx-ex-ar")}<div><b>${esc(x.translit)}</b> — ${rich(x.en)}<br><small>Plain spelling: ${ar(plainOf(x.ar))}</small></div></li>`).join("");
   const mistakes = g.mistakes.length ? `<h3 class="lx-h3">Common mistakes</h3><ul>${g.mistakes.map((m) => `<li>${m.ar ? ar(m.ar, "lx-ex-ar") + " " : ""}${rich(m.text)}</li>`).join("")}</ul>` : "";
-  const checks = `<h3 class="lx-h3">Mini-check</h3><p class="lx-small">Try each question, then open “Show the answer”. These questions are not scored and nothing you choose is saved.</p><ol>${g.check.map((k) => `<li><p>${rich(k.prompt)}</p><ul>${k.choices.map((c) => `<li>${rich(c)}</li>`).join("")}</ul><details><summary>Show the answer</summary><p><b>${rich(k.choices[k.answerIndex])}</b> — ${rich(k.explain)}</p></details></li>`).join("")}</ol>`;
+  const checks = `<h3 class="lx-h3">Mini-check</h3><p class="lx-small">Choose an answer for immediate feedback when interactive checks are available, or open “Show the answer” to review it. Any interactive score stays in memory on this page and is not saved.</p><section class="lx-gcheck" data-gcheck><div data-gcheck-tools hidden><p class="lx-small" data-gcheck-score role="status" aria-live="polite" aria-atomic="true">Score: 0 correct out of 0 attempted.</p><button type="button" class="lx-btn lx-btn-alt" data-gcheck-reset>Reset all answers</button></div><ol data-gcheck-list>${g.check.map((k, i) => `<li data-gcheck-question data-answer-index="${k.answerIndex}" data-question-index="${i}"><p class="lx-q" data-gcheck-prompt>${rich(k.prompt)}</p><ul data-gcheck-fallback-choices>${k.choices.map((c) => `<li>${rich(c)}</li>`).join("")}</ul><details data-gcheck-fallback-answer><summary>Show the answer</summary><p><b>${rich(k.choices[k.answerIndex])}</b> — ${rich(k.explain)}</p></details></li>`).join("")}</ol></section>`;
   const staticHtml = `${back}<article><h2 class="lx-h">Grammar lesson ${n} of ${total}: ${rich(g.title)}</h2>${explanation}` +
     `<h3 class="lx-h3">Examples</h3><ul class="lx-exs">${exs}</ul>${mistakes}${checks}` +
     `<div class="lx-pager">${prev ? link(prev.url, "← " + rich(titleOf(prev)), "lx-btn lx-btn-alt") : "<span></span>"}${next ? link(next.url, rich(titleOf(next)) + " →", "lx-btn lx-btn-alt") : "<span></span>"}</div></article>`;
@@ -270,7 +270,11 @@ function buildPageRaw(e) {
     : MAIN_BLOCK.replace(/<div id="learnApp"([^>]*)>[\s\S]*?<\/div>/, (m, attrs) =>
         `<div id="learnApp"${attrs.replace(' aria-live="off"', ' aria-live="off" data-route="' + e.route + '"')}>${c.staticHtml}</div>`);
   if (!mount.includes(`data-route="${e.route}"`)) throw new Error("could not mount lesson into #learnApp for " + e.route);
-  const rest = isGrammar ? REST.replace(/[ \t]*<script src="[^"]*assets\/js\/learn\/[^"]*"[^>]*><\/script>\n?/g, "") : REST;
+  const rest = isGrammar
+    ? REST.replace(/[ \t]*<script src="[^"]*assets\/js\/learn\/[^"]*"[^>]*><\/script>\n?/g, "")
+        .replace("</body>", '  <script src="../../../assets/js/grammar-check.js" defer></script>\n</body>')
+    : REST;
+  if (isGrammar && !rest.includes('src="../../../assets/js/grammar-check.js"')) throw new Error("grammar-check script could not be added to the static grammar page");
   return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
