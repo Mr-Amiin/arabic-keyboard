@@ -608,10 +608,6 @@ def main() -> None:
     current_pages_run = latest_successful_pages_run(repo)
     deployed_sha = current_pages_run["head_sha"]
 
-    # Bootstrap from the verified last successful Pages run before the lesson
-    # rollout. This captures later deployed page changes, not the entire site.
-    git(["cat-file", "-e", f"{INITIAL_BASELINE_SHA}^{{commit}}"], cwd=repo_root)
-
     state_worktree, is_new_state = create_queue_worktree(repo_root, queue_branch)
     try:
         if is_new_state:
@@ -620,6 +616,21 @@ def main() -> None:
                 raise RuntimeError("Configured initial checkpoint does not match queue bootstrap.")
         else:
             state = load_state(state_worktree)
+
+        checkpoint_sha = state["last_scanned_pages_run"]["sha"]
+        try:
+            git(["cat-file", "-e", f"{checkpoint_sha}^{{commit}}"], cwd=repo_root)
+        except RuntimeError:
+            print(
+                "WARNING: saved checkpoint commit is unavailable in repository history; "
+                "starting a fresh queue checkpoint at the latest successful Pages run."
+            )
+            state["last_scanned_pages_run"] = {
+                "id": int(current_pages_run["id"]),
+                "run_number": int(current_pages_run["run_number"]),
+                "sha": deployed_sha,
+                "created_at": current_pages_run["created_at"],
+            }
 
         checkpoint_before = dict(state["last_scanned_pages_run"])
         pending_count_before = pending_url_count(state_worktree)

@@ -40,6 +40,7 @@ The repository's Actions page currently shows these successful GitHub Pages work
 | #48 | `45741977530` | `b8b13dc0be3fd6a91d9a03a22f941dde29b4a3b9` | Success, November 26, 2026 |
 
 Initial queue checkpoint: Pages run #46, commit `a22e363b66e27466f3b2147e57505c48f9bf29b2`.
+If repository history does not contain that checkpoint, the workflow safely starts a fresh checkpoint at the latest successful Pages run instead of guessing or skipping an inaccessible commit.
 
 At the time this package was prepared, the latest successful Pages run was #48 at commit `b8b13dc0be3fd6a91d9a03a22f941dde29b4a3b9`. The first queue run will calculate eligible changed HTML paths between the checkpoint and the latest successful Pages run available at runtime. That includes intervening deployed changes, including the Learn Arabic lesson rollout in run #47 and subsequent changes in run #48.
 
