@@ -492,6 +492,33 @@ def validate_key(key: str) -> None:
         raise RuntimeError("INDEXNOW_KEY does not match the IndexNow key format.")
 
 
+def resolve_key(repo_root: Path) -> str:
+    configured_key = os.environ.get("INDEXNOW_KEY", "").strip()
+    if configured_key:
+        validate_key(configured_key)
+        return configured_key
+
+    for key_file in sorted(repo_root.glob("*" + KEY_FILE_SUFFIX)):
+        if key_file.parent != repo_root:
+            continue
+        key = key_file.stem
+        try:
+            file_value = key_file.read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+        if file_value == key:
+            try:
+                validate_key(key)
+            except RuntimeError:
+                continue
+            print(f"INDEXNOW_KEY secret was missing; using public key file {key_file.name}.")
+            return key
+
+    raise RuntimeError(
+        "INDEXNOW_KEY secret is missing and no matching root IndexNow verification key file was found."
+    )
+
+
 def scan_and_enqueue(
     repo_root: Path,
     state_root: Path,
@@ -553,7 +580,6 @@ def main() -> None:
     event_name = os.environ.get("GITHUB_EVENT_NAME", "")
     event_sha = os.environ.get("GITHUB_SHA", "")
     event_ref = os.environ.get("GITHUB_REF", "")
-    key = os.environ.get("INDEXNOW_KEY", "").strip()
     queue_branch = os.environ.get("INDEXNOW_QUEUE_BRANCH", STATE_BRANCH_DEFAULT)
     try:
         batch_size = int(os.environ.get("INDEXNOW_BATCH_SIZE", str(MAX_BATCH_SIZE)))
@@ -571,9 +597,9 @@ def main() -> None:
         ])
         print("Not running from main; skipped safely.")
         return
-    validate_key(key)
 
     repo_root = Path.cwd().resolve()
+    key = resolve_key(repo_root)
     if event_name == "push":
         if not event_sha:
             raise RuntimeError("GITHUB_SHA is missing for a main push event.")

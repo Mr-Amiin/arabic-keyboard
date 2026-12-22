@@ -9,9 +9,9 @@ This package adapts the tested persistent IndexNow queue pattern for the Arabic 
 - Canonical host submitted to IndexNow: `www.arabic-keyboard.live`
 - Pages publishing branch: `main`
 - Existing root verification file: `8407bbaca41143108c0f8ccc9ef78e0a.txt`
-- Required repository Actions secret: `INDEXNOW_KEY` (create it separately in this repository; do not put the key value into workflow code)
+- Optional repository Actions secret: `INDEXNOW_KEY`. The workflow falls back to a matching root verification `.txt` file when the secret is absent.
 
-The verification file already appears in the public repository at the root. It is intentionally public for IndexNow key verification. The workflow reads the same key from the repository Actions secret.
+The verification file already appears in the public repository at the root. It is intentionally public for IndexNow key verification. The workflow prefers the repository Actions secret and falls back to this matching public file.
 
 ## Behavior
 
@@ -59,7 +59,7 @@ The latest confirmed run #48 is visible at:
 - Schedule: every 15 minutes
 - Queue branch: `indexnow-queue` (created automatically on the first successful run)
 - Deleted URLs: report only; remove from pending queue if not yet submitted
-- Key source: repository Actions secret `INDEXNOW_KEY`
+- Key source: repository Actions secret `INDEXNOW_KEY`, or a matching root verification `.txt` file when the secret is absent
 - Public key verification file: existing root TXT file; not replaced by this package
 - Existing `assets/css/styles.css` and `sw.js` local modifications: not touched by this package
 

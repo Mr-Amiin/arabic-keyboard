@@ -32,6 +32,12 @@ class QueueHelperTests(unittest.TestCase):
         self.assertEqual(MODULE.enqueue_urls(self.root, self.state, urls[:10], 1000), 0)
         self.assertEqual(MODULE.pending_url_count(self.root), 2205)
 
+    def test_resolve_key_falls_back_to_matching_verification_file(self):
+        key = "8407bbaca41143108c0f8cccef78e0a"
+        (self.root / f"{key}.txt").write_text(key, encoding="utf-8")
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(MODULE.resolve_key(self.root), key)
+
     def test_deleted_urls_are_removed_from_pending_only(self):
         urls = [f"https://www.arabic-keyboard.live/page-{i}.html" for i in range(12)]
         MODULE.enqueue_urls(self.root, self.state, urls, 1000)
